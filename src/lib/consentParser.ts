@@ -231,5 +231,12 @@ export function interpolateConsentText(
     .replace(/(Dr\.\s*)_{3,}/gi, `$1${doctorName}`)
     .replace(/(__?Surgeon[’']s Name:__?\s*)_{3,}/gi, `$1${doctorName}`)
     .replace(/(__?Witness Name:__?\s*)_{3,}/gi, `$1${witnessName}`)
-    .replace(/(__?Date:__?\s*)_{3,}/gi, `$1${dateStr}`);
+    .replace(/(__?Date:__?\s*)_{3,}/gi, `$1${dateStr}`)
+    .replace(/(__?ਮਰੀਜ਼ ਦਾ ਨਾਮ:__?\s*)_{3,}/g, `$1${patientName}`)
+    .replace(/(__?ਉਮਰ\/ਲਿੰਗ:__?\s*)_{3,}/g, `$1${ageSexValue}`)
+    .replace(/(__?(?:CR|ਸੀ\.ਆਰ\.) ਨੰਬਰ:__?\s*)_{3,}/gi, `$1${crNumber}`)
+    .replace(/(ਡਾ\.\s*)_{3,}/g, `$1${doctorName}`)
+    .replace(/(__?ਸਰਜਨ ਦਾ ਨਾਮ:__?\s*)_{3,}/g, `$1${doctorName}`)
+    .replace(/(__?ਗਵਾਹ ਦਾ ਨਾਮ:__?\s*)_{3,}/g, `$1${witnessName}`)
+    .replace(/(__?(?:ਮਿਤੀ|ਤਾਰੀਖ਼|ਤਾਰੀਖ):__?\s*)_{3,}/g, `$1${dateStr}`);
 }
