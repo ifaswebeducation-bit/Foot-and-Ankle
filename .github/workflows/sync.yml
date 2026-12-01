@@ -24,14 +24,21 @@ jobs:
           git config --global user.name "GitHub Action Sync"
           git config --global user.email "action@github.com"
 
-          # Clean HTTPS URL without colons in the host path
           SOURCE_URL="https://${SOURCE_TOKEN}@github.com/drinderjeetsingh-svg/foot-ankle-clinic.git"
-
           git remote add upstream "$SOURCE_URL" || git remote set-url upstream "$SOURCE_URL"
           git fetch upstream --prune
 
           DEFAULT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
           echo "Syncing branch: $DEFAULT_BRANCH"
 
-          git merge upstream/$DEFAULT_BRANCH --strategy-option=theirs --allow-unrelated-histories -m "Auto-sync from upstream [skip ci]" || git reset --hard upstream/$DEFAULT_BRANCH
-          git push origin $DEFAULT_BRANCH --force
+          # Mirror all files from Account A without pulling in its workflow files
+          git read-tree -u --reset upstream/$DEFAULT_BRANCH
+          git rm -rf --ignore-unmatch .github/workflows
+          git checkout HEAD -- .github/workflows
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto-sync from upstream [skip ci]"
+            git push origin $DEFAULT_BRANCH
+          else
+            echo "Already up to date."
+          fi
