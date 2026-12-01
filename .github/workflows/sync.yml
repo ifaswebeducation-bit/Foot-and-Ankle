@@ -2,9 +2,7 @@ name: Sync from Source Repo
 
 on:
   schedule:
-    # Runs daily at midnight UTC (05:30 AM IST)
     - cron: '0 0 * * *'
-  # Allows triggering the sync manually anytime from the Actions tab
   workflow_dispatch:
 
 jobs:
@@ -24,16 +22,20 @@ jobs:
           git config --global user.name "GitHub Action Sync"
           git config --global user.email "action@github.com"
 
-          # Configure source remote URL with token authentication
-          # Replace 'ORG-OR-ACCOUNT-A' and 'ORIGINAL-REPO' with your exact paths
+          # 1. Force Git to use HTTPS instead of SSH for all github.com requests
+          git config --global url."https://github.com/".insteadOf git@github.com:
+
+          # 2. Set the authenticated HTTPS URL for Account A
+          # Ensure you replace ORG-OR-ACCOUNT-A/ORIGINAL-REPO with the actual owner and repo name
           SOURCE_URL="git@github.com:drinderjeetsingh-svg/foot-ankle-clinic.git"
 
-          git remote add upstream "$SOURCE_URL"
-          git fetch upstream
+          # 3. Add upstream and fetch
+          git remote add upstream "$SOURCE_URL" || git remote set-url upstream "$SOURCE_URL"
+          git fetch upstream --prune
 
-          # Mirror-merge current default branch (main or master)
+          # 4. Sync current default branch
           DEFAULT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
           echo "Syncing branch: $DEFAULT_BRANCH"
 
-          git merge upstream/$DEFAULT_BRANCH --allow-unrelated-histories -m "Auto-sync from upstream [skip ci]" || git rebase upstream/$DEFAULT_BRANCH
-          git push origin $DEFAULT_BRANCH
+          git merge upstream/$DEFAULT_BRANCH --strategy-option=theirs --allow-unrelated-histories -m "Auto-sync from upstream [skip ci]" || git reset --hard upstream/$DEFAULT_BRANCH
+          git push origin $DEFAULT_BRANCH --force
