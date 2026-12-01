@@ -2,13 +2,41 @@
 
 import { useAppStore } from "@/lib/store";
 
-export default function Letterhead() {
+export default function Letterhead({
+  forceMode,
+  bordered = false,
+}: {
+  forceMode?: "preprinted" | "digital";
+  bordered?: boolean;
+} = {}) {
   const clinicProfile = useAppStore((s) => s.clinicProfile);
+  const letterheadMode = useAppStore((s) => s.letterheadMode);
+  const letterheadHeightMm = useAppStore((s) => s.letterheadHeightMm);
+  const applyLetterheadToFilled = useAppStore((s) => s.applyLetterheadToFilled);
+
+  const effectiveMode =
+    forceMode ?? (applyLetterheadToFilled ? letterheadMode : "digital");
+
+  if (effectiveMode === "preprinted") {
+    return (
+      <div
+        style={{ height: `${letterheadHeightMm}mm` }}
+        className="w-full"
+        aria-hidden="true"
+      />
+    );
+  }
 
   if (!clinicProfile) return null;
 
   return (
-    <div className="mb-4 border-b-2 border-gray-800 pb-3">
+    <div
+      className={
+        bordered
+          ? "mb-2 border border-slate-800 bg-white px-3 py-2"
+          : "mb-4 border-b-2 border-gray-800 pb-3"
+      }
+    >
       <div className="flex items-start gap-4">
         {clinicProfile.logoBase64 && (
           <img

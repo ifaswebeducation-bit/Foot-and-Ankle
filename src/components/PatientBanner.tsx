@@ -9,8 +9,8 @@ export default function PatientBanner() {
 
   return (
     <div className="sticky top-0 z-30 border-b bg-white print:hidden">
-      <div className="mx-auto max-w-7xl px-3 py-2">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      <div className="mx-auto w-full max-w-[1920px] px-3 py-2.5 sm:px-5 lg:px-6 xl:px-8">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
           <BannerField
             label="Patient Name"
             value={patient.name}
@@ -26,13 +26,13 @@ export default function PatientBanner() {
             className="col-span-1"
           />
           <div className="col-span-1">
-            <label className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-gray-500">
+            <label className="mb-0.5 block text-xs font-medium uppercase tracking-wide text-gray-500">
               Sex
             </label>
             <select
               value={patient.sex}
               onChange={(e) => setPatient({ sex: e.target.value as Sex })}
-              className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+              className="min-h-[40px] w-full rounded border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none lg:text-[15px]"
             >
               <option value="">Select</option>
               <option value="Male">Male</option>

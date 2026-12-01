@@ -271,6 +271,12 @@ interface AppState {
   setActiveConsentId: (id: string) => void;
   bilingualPrint: boolean;
   setBilingualPrint: (v: boolean) => void;
+  letterheadMode: "preprinted" | "digital";
+  setLetterheadMode: (mode: "preprinted" | "digital") => void;
+  letterheadHeightMm: number;
+  setLetterheadHeightMm: (mm: number) => void;
+  applyLetterheadToFilled: boolean;
+  setApplyLetterheadToFilled: (v: boolean) => void;
 
   /* ---- patient & exam updaters ---- */
   setPatient: (patch: Partial<PatientInfo>) => void;
@@ -337,6 +343,37 @@ export const useAppStore = create<AppState>((set, get) => ({
   setActiveConsentId: (id) => set({ activeConsentId: id }),
   bilingualPrint: false,
   setBilingualPrint: (v) => set({ bilingualPrint: v }),
+  letterheadMode: "preprinted",
+  setLetterheadMode: (mode) => {
+    set({ letterheadMode: mode });
+    if (typeof window !== "undefined") {
+      try {
+        const prev = JSON.parse(localStorage.getItem("fa_letterhead_settings") || "{}");
+        localStorage.setItem("fa_letterhead_settings", JSON.stringify({ ...prev, letterheadMode: mode }));
+      } catch {}
+    }
+  },
+  letterheadHeightMm: 45,
+  setLetterheadHeightMm: (mm) => {
+    const clamped = Math.max(10, Math.min(90, Number.isFinite(mm) ? mm : 45));
+    set({ letterheadHeightMm: clamped });
+    if (typeof window !== "undefined") {
+      try {
+        const prev = JSON.parse(localStorage.getItem("fa_letterhead_settings") || "{}");
+        localStorage.setItem("fa_letterhead_settings", JSON.stringify({ ...prev, letterheadHeightMm: clamped }));
+      } catch {}
+    }
+  },
+  applyLetterheadToFilled: false,
+  setApplyLetterheadToFilled: (v) => {
+    set({ applyLetterheadToFilled: v });
+    if (typeof window !== "undefined") {
+      try {
+        const prev = JSON.parse(localStorage.getItem("fa_letterhead_settings") || "{}");
+        localStorage.setItem("fa_letterhead_settings", JSON.stringify({ ...prev, applyLetterheadToFilled: v }));
+      } catch {}
+    }
+  },
 
   setPatient: (patch) =>
     set((s) => ({

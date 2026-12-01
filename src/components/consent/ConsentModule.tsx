@@ -143,8 +143,8 @@ export default function ConsentModule() {
       </aside>
 
       {/* Main Consent Packet Area */}
-      <div className="flex-1 overflow-y-auto bg-gray-50 p-3 sm:p-4 lg:p-6">
-        <div className="mx-auto max-w-3xl space-y-4 pb-10">
+      <div className="flex-1 min-w-0 overflow-y-auto bg-gray-50 p-3 sm:p-5 lg:p-6">
+        <div className="mx-auto w-full max-w-[1920px] space-y-4 pb-10">
           {/* Tabbed Consent Packet Bar */}
           <div className="rounded-xl border border-gray-200 bg-white p-2.5 shadow-sm">
             <div className="flex flex-wrap items-center gap-1.5">

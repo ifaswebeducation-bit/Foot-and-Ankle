@@ -47,6 +47,7 @@ export default function PrintableBlankForm({
 }) {
   const activeCase = useAppStore((s) => s.activeCase);
   const clinicProfile = useAppStore((s) => s.clinicProfile);
+  const letterheadMode = useAppStore((s) => s.letterheadMode);
   const { patient, consents } = activeCase;
 
   const selectedConsents = useMemo(
@@ -60,13 +61,17 @@ export default function PrintableBlankForm({
       : "";
 
   return (
-    <div className="bg-white text-black text-[10px] leading-tight">
+    <div className="bg-white text-black text-[9.5px] leading-[1.25]">
       <style jsx global>{`
         @media print {
           @page {
             size: A4;
-            margin: 10mm;
+            margin: 8mm 10mm;
           }
+        }
+        .hospital-form-table th,
+        .hospital-form-table td {
+          border: 1px solid #334155 !important;
         }
       `}</style>
 
@@ -74,19 +79,24 @@ export default function PrintableBlankForm({
         <>
           {/* ==================== PAGE 1 ==================== */}
           <div className="print:break-after-page">
-            <Letterhead />
+            <Letterhead forceMode={letterheadMode} bordered />
 
-            <div className="mb-2 flex items-center justify-between border-b border-black pb-1">
-              <h2 className="text-xs font-bold uppercase tracking-wide">
-                Foot &amp; Ankle Clinical Examination Sheet
-              </h2>
-              <span className="text-[9px] text-gray-700">
-                Pen &amp; Paper Assessment Form
-              </span>
-            </div>
+            <div className="border border-slate-800">
+              <div className="flex items-center justify-between border-b border-slate-800 bg-slate-100 px-2 py-1">
+                <h2 className="text-[11px] font-bold uppercase tracking-wide text-slate-900">
+                  Foot &amp; Ankle Clinical Examination Sheet
+                </h2>
+                <span className="text-[8.5px] font-medium text-slate-700">
+                  Page 1 of 2 &bull; Pen &amp; Paper Assessment Form
+                </span>
+              </div>
 
-            {/* Patient Demographics Box */}
-            <div className="mb-2 grid grid-cols-3 gap-x-3 gap-y-1 border border-black p-1.5 text-[9.5px]">
+              {/* Patient Demographics Box */}
+              <div className="border-b border-slate-800">
+                <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
+                  Patient Details
+                </div>
+                <div className="grid grid-cols-3 gap-x-3 gap-y-1 p-1.5 text-[9px]">
               <div>
                 <span className="font-semibold">Name: </span>
                 <BlankLine value={patient.name} />
@@ -117,14 +127,15 @@ export default function PrintableBlankForm({
                 <span className="font-semibold">Date: </span>
                 <BlankLine value={patient.date} placeholder="____/____/____" />
               </div>
+              </div>
             </div>
 
             {/* 1. Footwear & Gait */}
-            <div className="mb-2 border border-black p-1.5">
-              <div className="mb-1 border-b border-gray-400 pb-0.5 text-[10px] font-bold uppercase">
+            <div className="border-b border-slate-800">
+              <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
                 1. Footwear &amp; Gait
               </div>
-              <div className="space-y-1 text-[9px]">
+              <div className="space-y-1 p-1.5 text-[8.5px]">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                   <span className="font-semibold">Modifications:</span>
                   <Cb label="Shoe Raise" />
@@ -207,10 +218,11 @@ export default function PrintableBlankForm({
             </div>
 
             {/* 2. Standing Inspection */}
-            <div className="mb-2 border border-black p-1.5">
-              <div className="mb-1 border-b border-gray-400 pb-0.5 text-[10px] font-bold uppercase">
+            <div className="border-b border-slate-800">
+              <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
                 2. Standing Inspection
               </div>
+              <div className="p-1.5">
               <div className="space-y-1 text-[9px]">
                 <div>
                   <span className="font-semibold">General:</span> ASIS/Patella/MM{" "}
@@ -265,11 +277,14 @@ export default function PrintableBlankForm({
               </div>
             </div>
 
+            </div>
+
             {/* 3. Palpation & Vascular */}
-            <div className="mb-2 border border-black p-1.5">
-              <div className="mb-1 border-b border-gray-400 pb-0.5 text-[10px] font-bold uppercase">
-                3. Palpation &amp; Vascular
+            <div className="border-b border-slate-800">
+              <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
+                3. Palpation &amp; Pulses
               </div>
+              <div className="p-1.5">
               <div className="mb-1 flex flex-wrap items-center gap-x-3 text-[9px]">
                 <span>
                   <span className="font-semibold">Temp Rise:</span>{" "}
@@ -323,14 +338,15 @@ export default function PrintableBlankForm({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
 
             {/* 4. Deformity */}
-            <div className="border border-black p-1.5">
-              <div className="mb-1 border-b border-gray-400 pb-0.5 text-[10px] font-bold uppercase">
+            <div>
+              <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
                 4. Deformity
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 p-1.5 text-[8.5px]">
                 <span>
                   <span className="font-semibold">Equinus:</span> ____°
                 </span>
@@ -353,6 +369,7 @@ export default function PrintableBlankForm({
                 </span>
               </div>
             </div>
+            </div>
 
             <PrintFooter
               patientName={patient.name}
@@ -363,12 +380,35 @@ export default function PrintableBlankForm({
 
           {/* ==================== PAGE 2 ==================== */}
           <div className="print:break-before-page">
+            {/* Subtle 12mm top margin / running patient strip for Page 2 */}
+            <div className="mb-1.5 flex min-h-[12mm] items-end justify-between border-b border-slate-800 pb-1 text-[8.5px] text-slate-700">
+              <div className="flex flex-wrap gap-x-4">
+                <span>
+                  <strong className="text-slate-900">Name:</strong>{" "}
+                  {patient.name || "________________________"}
+                </span>
+                <span>
+                  <strong className="text-slate-900">CR No:</strong>{" "}
+                  {patient.crNumber || "______________"}
+                </span>
+                <span>
+                  <strong className="text-slate-900">Date:</strong>{" "}
+                  {patient.date || "____/____/____"}
+                </span>
+              </div>
+              <span className="font-semibold text-slate-900">
+                Page 2 of 2
+              </span>
+            </div>
+
+            <div className="border border-slate-800">
             {/* 5. Movements (ROM) */}
-            <div className="mb-2 border border-black p-1.5">
-              <div className="mb-1 border-b border-gray-400 pb-0.5 text-[10px] font-bold uppercase">
+            <div className="border-b border-slate-800">
+              <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
                 5. Movements (Range of Motion)
               </div>
-              <table className="w-full border-collapse border border-black text-[8.5px]">
+              <div className="p-1.5">
+              <table className="hospital-form-table w-full border-collapse border border-slate-800 text-[8.5px]">
                 <thead>
                   <tr className="bg-gray-100">
                     <th className="border border-black px-1.5 py-0.5 text-left">
@@ -417,14 +457,16 @@ export default function PrintableBlankForm({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
 
             {/* 6. Neurology */}
-            <div className="mb-2 border border-black p-1.5">
-              <div className="mb-1 border-b border-gray-400 pb-0.5 text-[10px] font-bold uppercase">
+            <div className="border-b border-slate-800">
+              <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
                 6. Neurology (L4 / L5 / S1)
               </div>
-              <table className="w-full border-collapse border border-black text-[8.5px]">
+              <div className="p-1.5">
+              <table className="hospital-form-table w-full border-collapse border border-slate-800 text-[8.5px]">
                 <thead>
                   <tr className="bg-gray-100">
                     <th className="border border-black px-1.5 py-0.5 text-left">
@@ -467,11 +509,14 @@ export default function PrintableBlankForm({
               </table>
             </div>
 
+            </div>
+
             {/* 7. Special Tests */}
-            <div className="mb-2 border border-black p-1.5">
-              <div className="mb-1 border-b border-gray-400 pb-0.5 text-[10px] font-bold uppercase">
+            <div className="border-b border-slate-800">
+              <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
                 7. Special Tests
               </div>
+              <div className="p-1.5">
               <div className="grid grid-cols-2 gap-2">
                 {[
                   {
@@ -578,12 +623,14 @@ export default function PrintableBlankForm({
               </div>
             )}
 
+            </div>
+
             {/* 8. Diagnosis & Sign-Off */}
-            <div className="border border-black p-1.5 text-[9px]">
-              <div className="mb-1 border-b border-gray-400 pb-0.5 text-[10px] font-bold uppercase">
-                8. Diagnosis &amp; Plan
+            <div>
+              <div className="border-b border-slate-800 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-900">
+                8. Diagnosis &amp; Sign-Off
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 p-1.5 text-[8.5px]">
                 <div>
                   <span className="font-semibold">Provisional Diagnosis:</span>
                   <div className="mt-2 border-b border-gray-500" />
@@ -612,6 +659,7 @@ export default function PrintableBlankForm({
                   </div>
                 </div>
               </div>
+            </div>
             </div>
 
             <PrintFooter

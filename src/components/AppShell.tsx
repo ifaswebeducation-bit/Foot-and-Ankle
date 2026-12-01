@@ -32,6 +32,12 @@ export default function AppShell() {
     activeCase,
     activeCaseId,
     setActiveCaseId,
+    letterheadMode,
+    setLetterheadMode,
+    letterheadHeightMm,
+    setLetterheadHeightMm,
+    applyLetterheadToFilled,
+    setApplyLetterheadToFilled,
   } = useAppStore();
 
   const mounted = useSyncExternalStore(
@@ -79,6 +85,24 @@ export default function AppShell() {
   });
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("fa_letterhead_settings");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.letterheadMode === "preprinted" || parsed.letterheadMode === "digital") {
+          setLetterheadMode(parsed.letterheadMode);
+        }
+        if (typeof parsed.letterheadHeightMm === "number") {
+          setLetterheadHeightMm(parsed.letterheadHeightMm);
+        }
+        if (typeof parsed.applyLetterheadToFilled === "boolean") {
+          setApplyLetterheadToFilled(parsed.applyLetterheadToFilled);
+        }
+      }
+    } catch {}
+  }, [setLetterheadMode, setLetterheadHeightMm, setApplyLetterheadToFilled]);
+
+  useEffect(() => {
     const onAfterPrint = () => setPrintMode("filled");
     window.addEventListener("afterprint", onAfterPrint);
     return () => window.removeEventListener("afterprint", onAfterPrint);
@@ -104,7 +128,7 @@ export default function AppShell() {
     <>
       {/* Header */}
       <header className="border-b bg-white print:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-3 py-2">
+        <div className="mx-auto flex w-full max-w-[1920px] items-center justify-between px-3 py-2 sm:px-5 lg:px-6 xl:px-8">
           <div className="flex items-center gap-2">
             <Stethoscope className="h-6 w-6 text-blue-600" />
             <div>
@@ -163,10 +187,88 @@ export default function AppShell() {
               </button>
 
               {showBlankPopover && (
-                <div className="absolute right-0 z-50 mt-1.5 w-72 rounded-xl border border-gray-200 bg-white p-3 shadow-lg">
-                  <div className="mb-2 text-xs font-bold text-gray-900">
+                <div className="absolute right-0 z-50 mt-1.5 w-80 rounded-xl border border-gray-200 bg-white p-3.5 shadow-xl">
+                  <div className="mb-2.5 text-xs font-bold text-gray-900">
                     Pen &amp; Paper Form Options
                   </div>
+
+                  {/* Letterhead Mode Toggle */}
+                  <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                    <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                      Letterhead Mode
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setLetterheadMode("preprinted")}
+                        className={`rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+                          letterheadMode === "preprinted"
+                            ? "bg-slate-800 text-white shadow-sm"
+                            : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        Pre-printed
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLetterheadMode("digital")}
+                        className={`rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+                          letterheadMode === "digital"
+                            ? "bg-slate-800 text-white shadow-sm"
+                            : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        Digital Header
+                      </button>
+                    </div>
+
+                    {letterheadMode === "preprinted" && (
+                      <div className="mt-2 space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] text-slate-600">
+                          <span>Top Spacer Height:</span>
+                          <span className="font-semibold text-slate-900">{letterheadHeightMm}mm</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {[35, 45, 55].map((mm) => (
+                            <button
+                              key={mm}
+                              type="button"
+                              onClick={() => setLetterheadHeightMm(mm)}
+                              className={`flex-1 rounded border px-1.5 py-1 text-[11px] font-medium ${
+                                letterheadHeightMm === mm
+                                  ? "border-blue-600 bg-blue-50 text-blue-700"
+                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                              }`}
+                            >
+                              {mm}mm
+                            </button>
+                          ))}
+                          <div className="flex items-center rounded border border-slate-200 bg-white px-1.5 py-0.5">
+                            <input
+                              type="number"
+                              min={10}
+                              max={90}
+                              value={letterheadHeightMm}
+                              onChange={(e) => setLetterheadHeightMm(Number(e.target.value))}
+                              className="w-10 text-center text-[11px] font-medium text-slate-800 focus:outline-none"
+                              aria-label="Custom letterhead height in mm"
+                            />
+                            <span className="text-[10px] text-slate-400">mm</span>
+                          </div>
+                        </div>
+                        <label className="mt-1.5 flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-600">
+                          <input
+                            type="checkbox"
+                            checked={applyLetterheadToFilled}
+                            onChange={(e) => setApplyLetterheadToFilled(e.target.checked)}
+                            className="rounded border-gray-300"
+                          />
+                          <span>Also use spacer on filled Exam/Consent prints</span>
+                        </label>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="space-y-2 text-xs text-gray-700">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
@@ -253,7 +355,7 @@ export default function AppShell() {
 
       {/* Tab Navigation */}
       <div className="border-b bg-white print:hidden">
-        <div className="mx-auto flex max-w-7xl px-3">
+        <div className="mx-auto flex w-full max-w-[1920px] px-3 sm:px-5 lg:px-6 xl:px-8">
           <button
             type="button"
             onClick={() => setActiveTab("exam")}
