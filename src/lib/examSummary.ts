@@ -2,12 +2,15 @@ import type {
   ActiveCase,
   FootAnkleExamState,
   Side,
+  SiteFindingDetail,
+  ToeDeformityDetail,
 } from "./types";
 import {
   ROM_DEFINITIONS,
   SENSORY_DERMATOMES,
   MOTOR_MYOTOMES,
   SPECIAL_TEST_GROUPS,
+  computeIfasSummary,
 } from "@/data/footAnkleExamSchema";
 
 function formatSideVal<T extends string | number>(
@@ -19,8 +22,36 @@ function formatSideVal<T extends string | number>(
   return `${val.right}`;
 }
 
+function formatToeDetail(
+  name: string,
+  detail?: ToeDeformityDetail,
+): string {
+  if (!detail) return name;
+  const parts: string[] = [];
+  if (detail.toes.length > 0) {
+    parts.push(`Toes ${detail.toes.join(", ")}`);
+  }
+  if (detail.flexibility) {
+    parts.push(detail.flexibility);
+  }
+  const suffix = parts.length > 0 ? ` (${parts.join(", ")})` : "";
+  const note = detail.note?.trim() ? ` — ${detail.note.trim()}` : "";
+  return `${name}${suffix}${note}`;
+}
+
+function formatSiteDetail(
+  name: string,
+  detail?: SiteFindingDetail,
+  fallbackNote?: string,
+): string {
+  const zones = detail?.zones?.length ? detail.zones.join(", ") : "";
+  const note = detail?.note?.trim() || fallbackNote?.trim() || "";
+  const combined = [zones, note].filter(Boolean).join(" — ");
+  return combined ? `${name}: ${combined}` : name;
+}
+
 export function generateClinicalSummary(activeCase: ActiveCase): string {
-  const { patient, exam, diagnosis } = activeCase;
+  const { patient, exam, modules, diagnosis } = activeCase;
   const side = patient.side;
   const lines: string[] = [];
 
@@ -57,14 +88,29 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
   // 2. Standing Inspection
   lines.push("");
   lines.push("2. STANDING INSPECTION:");
+  const exostosisStr =
+    exam.exostosis === "Present"
+      ? formatSiteDetail(
+          "Present",
+          exam.siteDetails?.["Exostosis"],
+          exam.exostosisSite,
+        )
+      : "Absent";
   lines.push(
-    `  General: B/L ASIS/Patella/MM ${exam.asisPatellaMmLevel}${exam.asisPatellaMmNote ? ` (${exam.asisPatellaMmNote})` : ""}; McKenzie Sign: ${exam.mckenzieSign}; Attitude: ${exam.attitudeOfLimb || "—"}; Exostosis: ${exam.exostosis}${exam.exostosis === "Present" && exam.exostosisSite ? ` (${exam.exostosisSite})` : ""}`,
+    `  General: B/L ASIS/Patella/MM ${exam.asisPatellaMmLevel}${exam.asisPatellaMmNote ? ` (${exam.asisPatellaMmNote})` : ""}; McKenzie Sign: ${exam.mckenzieSign}; Attitude: ${exam.attitudeOfLimb || "—"}; Exostosis: ${exostosisStr}`,
   );
   if (exam.localFindings.length > 0) {
-    lines.push(`  Local Findings: ${exam.localFindings.join(", ")}`);
+    const detailedFindings = exam.localFindings.map((f) =>
+      formatSiteDetail(f, exam.siteDetails?.[f]),
+    );
+    lines.push(`  Local Findings: ${detailedFindings.join("; ")}`);
   }
+
+  const detailedToeDeformities = exam.rayToeDeformities.map((d) =>
+    formatToeDetail(d, exam.toeDetails?.[d]),
+  );
   lines.push(
-    `  From Front: MM/LM Relation ${exam.mmLmRelation}${exam.mmLmNote ? ` (${exam.mmLmNote})` : ""}; Forefoot-Hindfoot: ${exam.forefootHindfootAlignment}${exam.rayToeDeformities.length > 0 ? `; Deformities: ${exam.rayToeDeformities.join(", ")}` : ""}`,
+    `  From Front: MM/LM Relation ${exam.mmLmRelation}${exam.mmLmNote ? ` (${exam.mmLmNote})` : ""}; Forefoot-Hindfoot: ${exam.forefootHindfootAlignment}${detailedToeDeformities.length > 0 ? `; Deformities: ${detailedToeDeformities.join("; ")}` : ""}`,
   );
   lines.push(
     `  From Side: Longitudinal Arches ${exam.longitudinalArchesSide}; Sagittal Deformities: ${exam.sagittalPlaneDeformities || "None"}; HV Bunion: ${exam.halluxValgusBunion}`,
@@ -72,36 +118,82 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
   lines.push(
     `  From Back: Heel ${exam.heelAlignmentBack}; Heel Rise: ${exam.heelRiseTest}; Coleman Block: ${exam.colemanBlockTest}; Too Many Toes: ${exam.tooManyToesSignBack}`,
   );
+  const callositiesStr =
+    exam.callosities === "Present"
+      ? formatSiteDetail(
+          "Present",
+          exam.siteDetails?.["Callosities"],
+          exam.callositiesSite,
+        )
+      : "Absent";
+  const ulcersStr =
+    exam.trophicUlcers === "Present"
+      ? formatSiteDetail(
+          "Present",
+          exam.siteDetails?.["Trophic Ulcers"],
+          exam.trophicUlcersSite,
+        )
+      : "Absent";
   lines.push(
-    `  From Below: Callosities ${exam.callosities}${exam.callosities === "Present" && exam.callositiesSite ? ` (${exam.callositiesSite})` : ""}; Trophic Ulcers ${exam.trophicUlcers}${exam.trophicUlcers === "Present" && exam.trophicUlcersSite ? ` (${exam.trophicUlcersSite})` : ""}; Web Space Fungal: ${exam.webSpaceFungal}`,
+    `  From Below: Callosities ${callositiesStr}; Trophic Ulcers ${ulcersStr}; Web Space Fungal: ${exam.webSpaceFungal}`,
   );
 
   // 3. Palpation & Vascular
   lines.push("");
   lines.push("3. PALPATION & VASCULAR:");
+  const tempRemark = exam.palpationRemarks?.localTempRise?.trim();
+  const tendernessDetail = exam.tendernessLandmarks.some((l) => l !== "None")
+    ? formatSiteDetail(
+        exam.tendernessLandmarks.join(", "),
+        exam.siteDetails?.["Tenderness"],
+        exam.tendernessNote,
+      )
+    : exam.tendernessLandmarks.join(", ") || "None";
+  const tendernessRemark = exam.palpationRemarks?.tenderness?.trim();
   lines.push(
-    `  Local Temp Rise: ${exam.localTempRise} | Tenderness: ${exam.tendernessLandmarks.join(", ") || "None"}${exam.tendernessNote ? ` (${exam.tendernessNote})` : ""}`,
+    `  Local Temp Rise: ${exam.localTempRise}${tempRemark ? ` [${tempRemark}]` : ""} | Tenderness: ${tendernessDetail}${tendernessRemark ? ` [${tendernessRemark}]` : ""}`,
   );
+  const nodulesStr =
+    exam.nodulesSwelling === "Present"
+      ? formatSiteDetail(
+          "Present",
+          exam.siteDetails?.["Nodules/Swelling"],
+          exam.nodulesNote,
+        )
+      : "Absent";
+  const nodulesRemark = exam.palpationRemarks?.nodulesSwelling?.trim();
   lines.push(
-    `  Nodules/Swelling: ${exam.nodulesSwelling}${exam.nodulesSwelling === "Present" && exam.nodulesNote ? ` (${exam.nodulesNote})` : ""}`,
+    `  Nodules/Swelling: ${nodulesStr}${nodulesRemark ? ` [${nodulesRemark}]` : ""}`,
   );
+  const pulsePart = (key: "ata" | "pta" | "dpa", label: string) => {
+    const r = exam.palpationRemarks?.[key]?.trim();
+    return `${label} (${formatSideVal(side, exam.pulses[key])}${r ? `; ${r}` : ""})`;
+  };
   lines.push(
-    `  Pulses: ATA (${formatSideVal(side, exam.pulses.ata)}), PTA (${formatSideVal(side, exam.pulses.pta)}), DPA (${formatSideVal(side, exam.pulses.dpa)})${exam.pulsesComparable ? " [Comparable with contralateral side]" : ""}`,
+    `  Pulses: ${pulsePart("ata", "ATA")}, ${pulsePart("pta", "PTA")}, ${pulsePart("dpa", "DPA")}${exam.pulsesComparable ? " [Comparable with contralateral side]" : ""}`,
   );
 
   // 4. Deformity
   lines.push("");
   lines.push("4. DEFORMITY:");
+  const defR = exam.deformityRemarks || {
+    equinus: "",
+    silfverskiold: "",
+    heelStanding: "",
+    heelProne: "",
+    archDeformity: "",
+  };
   lines.push(
-    `  Equinus Angle: ${exam.equinusAngle || "0"}° | Silfverskiöld: ${exam.silfverskioldTest}`,
+    `  Equinus Angle: ${exam.equinusAngle || "0"}°${defR.equinus ? ` [${defR.equinus}]` : ""} | Silfverskiöld: ${exam.silfverskioldTest}${defR.silfverskiold ? ` [${defR.silfverskiold}]` : ""}`,
   );
   lines.push(
-    `  Heel Standing: ${exam.heelStanding} | Heel Prone: ${exam.heelProne} | Arch: ${exam.archDeformity}`,
+    `  Heel Standing: ${exam.heelStanding}${defR.heelStanding ? ` [${defR.heelStanding}]` : ""} | Heel Prone: ${exam.heelProne}${defR.heelProne ? ` [${defR.heelProne}]` : ""} | Arch: ${exam.archDeformity}${defR.archDeformity ? ` [${defR.archDeformity}]` : ""}`,
   );
 
   // 5. Movements (ROM)
   const romEntries = ROM_DEFINITIONS.map((r) => {
     const val = exam.rom[r.id];
+    const remark = exam.romRemarks?.[r.id]?.trim();
     if (!val) return null;
     const hasVal =
       side === "Bilateral"
@@ -109,11 +201,11 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
         : side === "Left"
           ? val.left
           : val.right;
-    if (!hasVal) return null;
+    if (!hasVal && !remark) return null;
     return `${r.joint} ${r.movement}: ${formatSideVal(side, {
       left: val.left || "—",
       right: val.right || "—",
-    })}`;
+    })}${remark ? ` [${remark}]` : ""}`;
   }).filter(Boolean);
 
   if (romEntries.length > 0) {
@@ -127,12 +219,14 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
   // 6. Neurology
   lines.push("");
   lines.push("6. NEUROLOGY:");
-  const sensoryStr = SENSORY_DERMATOMES.map(
-    (d) => `${d.root}: ${formatSideVal(side, exam.sensory[d.id])}`,
-  ).join(" | ");
-  const motorStr = MOTOR_MYOTOMES.map(
-    (m) => `${m.root}: ${formatSideVal(side, exam.motor[m.id])}/5`,
-  ).join(" | ");
+  const sensoryStr = SENSORY_DERMATOMES.map((d) => {
+    const r = exam.sensoryRemarks?.[d.id]?.trim();
+    return `${d.root}: ${formatSideVal(side, exam.sensory[d.id])}${r ? ` [${r}]` : ""}`;
+  }).join(" | ");
+  const motorStr = MOTOR_MYOTOMES.map((m) => {
+    const r = exam.motorRemarks?.[m.id]?.trim();
+    return `${m.root}: ${formatSideVal(side, exam.motor[m.id])}/5${r ? ` [${r}]` : ""}`;
+  }).join(" | ");
   lines.push(`  Sensory: ${sensoryStr}`);
   lines.push(`  Motor: ${motorStr}`);
 
@@ -148,9 +242,9 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
           : side === "Left"
             ? entry.left !== "Not Done"
             : entry.right !== "Not Done";
-      if (relevant) {
+      if (relevant || entry.note?.trim()) {
         performedTests.push(
-          `  ${t.label}: ${formatSideVal(side, { left: entry.left, right: entry.right })}${entry.note ? ` (${entry.note})` : ""}`,
+          `  ${t.label}: ${formatSideVal(side, { left: entry.left, right: entry.right })}${entry.note ? ` [${entry.note}]` : ""}`,
         );
       }
     }
@@ -161,11 +255,108 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
     lines.push(...performedTests);
   }
 
+  // PATHOLOGY ADD-ON MODULES
+  if (modules?.diabeticFoot?.enabled) {
+    const df = modules.diabeticFoot;
+    lines.push("");
+    lines.push("ADD-ON MODULE A: DIABETIC FOOT & ULCER ASSESSMENT:");
+    if (df.ulcers.length > 0) {
+      df.ulcers.forEach((u, idx) => {
+        const siteStr = [...u.sites, u.customSite].filter(Boolean).join(", ") || "Unspecified site";
+        const dimStr =
+          u.lengthCm || u.widthCm || u.depthCm
+            ? `${u.lengthCm || "—"} × ${u.widthCm || "—"} × ${u.depthCm || "—"} cm`
+            : "—";
+        const utStr =
+          u.utGrade || u.utStage ? `UT ${u.utGrade || "—"}${u.utStage || ""}` : "—";
+        lines.push(
+          `  Ulcer #${idx + 1} (${u.side}): ${siteStr} | Size: ${dimStr} | Base: ${u.woundBase || "—"} | PTB: ${u.probeToBone} | Wagner: ${u.wagnerGrade || "—"} | ${utStr}${u.infectionSigns.length > 0 ? ` | Infection: ${u.infectionSigns.join(", ")}` : ""}`,
+        );
+      });
+    } else {
+      lines.push("  Ulcers: None logged");
+    }
+    lines.push(
+      `  10g Monofilament: ${df.monofilament || "—"}${df.monofilamentNote ? ` (${df.monofilamentNote})` : ""} | Vibration/VPT: ${df.vibration || "—"}${df.vptVolts ? ` (${df.vptVolts} V)` : ""}`,
+    );
+    lines.push(
+      `  Vascular: ABI ${df.abi || "—"} | Toe Pressure: ${df.toePressureMmHg ? `${df.toePressureMmHg} mmHg` : "—"} | Cap Refill: ${df.capillaryRefill || "—"}`,
+    );
+    if (df.charcotFlags.length > 0) {
+      lines.push(`  Charcot Flags: ${df.charcotFlags.join(", ")}`);
+    }
+  }
+
+  if (modules?.trauma?.enabled) {
+    const tr = modules.trauma;
+    lines.push("");
+    lines.push("ADD-ON MODULE B: TRAUMA / FRACTURE ASSESSMENT:");
+    lines.push(
+      `  Mechanism: ${tr.mechanism || "—"} | Injury Date/Time: ${tr.injuryDateTime || "—"}`,
+    );
+    const softTissue =
+      tr.softTissueType === "Closed"
+        ? `Closed (Tscherne Grade ${tr.tscherneGrade || "—"})`
+        : tr.softTissueType === "Open"
+          ? `Open (Gustilo-Anderson ${tr.gustiloGrade || "—"})`
+          : "—";
+    lines.push(
+      `  Soft Tissue: ${softTissue} | Wrinkle Sign: ${tr.wrinkleSign} | Blisters: ${tr.fractureBlisters}${tr.tenseSwelling ? " | Tense Swelling" : ""}`,
+    );
+    lines.push(
+      `  Compartment Screen: ${tr.compartmentStatus || "—"} | Immobilization: ${tr.immobilization}`,
+    );
+    lines.push(
+      `  Neurovascular: Pre-reduction ${tr.nvPreReduction}, Post-reduction ${tr.nvPostReduction}${tr.nvDetails ? ` (${tr.nvDetails})` : ""}`,
+    );
+  }
+
+  if (modules?.scores?.enabled) {
+    const sc = modules.scores;
+    lines.push("");
+    lines.push("ADD-ON MODULE C: CLINICAL SCORES (VAS & IFAS):");
+    if (side === "Bilateral") {
+      const leftIfas = computeIfasSummary(sc.ifas.left.answers);
+      const rightIfas = computeIfasSummary(sc.ifas.right.answers);
+      lines.push(
+        `  VAS Pain (0–10): Left = ${sc.vas.left ?? "—"} | Right = ${sc.vas.right ?? "—"}`,
+      );
+      lines.push(
+        `  IFAS Score: Left = ${leftIfas.ifasScore}/100 (Raw ${leftIfas.rawScore}/68, ${leftIfas.answeredCount}/17 answered) | Right = ${rightIfas.ifasScore}/100 (Raw ${rightIfas.rawScore}/68, ${rightIfas.answeredCount}/17 answered)`,
+      );
+    } else {
+      const sk = side === "Left" ? "left" : "right";
+      const ifasSum = computeIfasSummary(sc.ifas[sk].answers);
+      lines.push(`  VAS Pain (0–10): ${sc.vas[sk] ?? "—"}`);
+      lines.push(
+        `  IFAS Score: ${ifasSum.ifasScore}/100 (Raw ${ifasSum.rawScore}/68, ${ifasSum.answeredCount}/17 answered)`,
+      );
+    }
+  }
+
   // 8. Diagnosis & Plan
   lines.push("");
   lines.push("8. DIAGNOSIS & PLAN:");
-  lines.push(`  Provisional Diagnosis: ${diagnosis.provisional || "—"}`);
-  lines.push(`  Final Diagnosis: ${diagnosis.final || "—"}`);
+  if (diagnosis.provisionalList.length > 0) {
+    lines.push("  Provisional Diagnoses:");
+    diagnosis.provisionalList.forEach((d, idx) => {
+      lines.push(
+        `    ${idx + 1}. ${d.text || "—"} (${d.side})${d.notes ? ` — ${d.notes}` : ""}`,
+      );
+    });
+  } else {
+    lines.push("  Provisional Diagnoses: —");
+  }
+  if (diagnosis.finalList.length > 0) {
+    lines.push("  Final Diagnoses:");
+    diagnosis.finalList.forEach((d, idx) => {
+      lines.push(
+        `    ${idx + 1}. ${d.text || "—"} (${d.side})${d.notes ? ` — ${d.notes}` : ""}`,
+      );
+    });
+  } else {
+    lines.push("  Final Diagnoses: —");
+  }
   if (diagnosis.notes.trim()) {
     lines.push(`  Plan / Notes: ${diagnosis.notes.trim()}`);
   }
@@ -177,7 +368,11 @@ export function getActiveSideKey(side: Side): "left" | "right" {
   return side === "Left" ? "left" : "right";
 }
 
-export function toggleMultiSelect(arr: string[], item: string, exclusiveNone = false): string[] {
+export function toggleMultiSelect(
+  arr: string[],
+  item: string,
+  exclusiveNone = false,
+): string[] {
   if (exclusiveNone) {
     if (item === "None") return ["None"];
     const withoutNone = arr.filter((x) => x !== "None");

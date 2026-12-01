@@ -1,5 +1,10 @@
-import type { ConsentRawFile, ConsentProcedure } from "./types";
+import type {
+  ConsentLanguage,
+  ConsentProcedure,
+  ConsentRawFile,
+} from "./types";
 import { parseConsentJson } from "./consentParser";
+import { TRANSLATED_CONSENTS } from "@/data/consents/translatedRegistry";
 
 import ankleArthroscopy from "@/data/consents/Ankle arthroscopy.json";
 import halluxValgus from "@/data/consents/Hallux valgus_varus.json";
@@ -99,4 +104,41 @@ export function getConsentByIdOrName(idOrName: string): ConsentProcedure | undef
   return getAllConsents().find(
     (c) => c.id === idOrName || c.procedureName === idOrName,
   );
+}
+
+const _langCache = new Map<string, ConsentProcedure>();
+
+/**
+ * Load a consent procedure in the requested language.
+ * Reads pre-translated JSON from src/data/consents/{lang}/{templateId}.json (via static registry),
+ * falling back cleanly to English with `isFallbackEnglish: true` if not yet generated.
+ */
+export function getConsentContent(
+  templateId: string,
+  lang: ConsentLanguage = "en",
+): ConsentProcedure | undefined {
+  const english = getConsentByIdOrName(templateId);
+  if (!english) return undefined;
+  if (lang === "en") return english;
+
+  const cacheKey = `${lang}:${english.id}`;
+  const cached = _langCache.get(cacheKey);
+  if (cached) return cached;
+
+  const langMap = TRANSLATED_CONSENTS[lang];
+  const rawTranslated = langMap?.[english.id] || langMap?.[english.fileName];
+  if (rawTranslated) {
+    const parsed = parseConsentJson(rawTranslated, english.fileName, lang, false);
+    _langCache.set(cacheKey, parsed);
+    return parsed;
+  }
+
+  // Fallback to English with subtle pending notice flag
+  const fallback: ConsentProcedure = {
+    ...english,
+    language: lang,
+    isFallbackEnglish: true,
+  };
+  _langCache.set(cacheKey, fallback);
+  return fallback;
 }

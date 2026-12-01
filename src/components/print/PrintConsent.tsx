@@ -1,71 +1,105 @@
 "use client";
 
-import { useMemo } from "react";
 import { useAppStore } from "@/lib/store";
-import { getConsentByIdOrName } from "@/lib/consentData";
+import { getConsentContent } from "@/lib/consentData";
 import { interpolateConsentText } from "@/lib/consentParser";
+import {
+  CONSENT_UI_LABELS,
+  getFontClassForLanguage,
+} from "@/data/consentUiLabels";
+import type {
+  ClinicProfile,
+  ConsentEntry,
+  ConsentLanguage,
+  DiagnosisState,
+  PatientInfo,
+} from "@/lib/types";
 import FormattedConsentText from "@/components/consent/FormattedConsentText";
 import Letterhead, { PrintFooter } from "./Letterhead";
 
-export default function PrintConsent() {
-  const { activeCase, clinicProfile } = useAppStore();
-  const { patient, diagnosis, consent } = activeCase;
+function SinglePrintableConsent({
+  entry,
+  lang,
+  patient,
+  diagnosis,
+  clinicProfile,
+}: {
+  entry: ConsentEntry;
+  lang: ConsentLanguage;
+  patient: PatientInfo;
+  diagnosis: DiagnosisState;
+  clinicProfile: ClinicProfile | null;
+}) {
+  const proc = getConsentContent(entry.consentTemplateId, lang);
+  if (!proc) return null;
 
-  const selectedConsent = useMemo(
-    () => getConsentByIdOrName(consent.selectedConsentId),
-    [consent.selectedConsentId],
-  );
+  const uiLabels = CONSENT_UI_LABELS[lang];
+  const fontClass = getFontClassForLanguage(lang);
+  const effectivePatient = { ...patient, side: entry.side };
+  const autoFillCtx = {
+    patient: effectivePatient,
+    clinicProfile,
+    consent: entry,
+  };
 
-  const autoFillCtx = useMemo(
-    () => ({ patient, clinicProfile, consent }),
-    [patient, clinicProfile, consent],
-  );
-
-  if (!selectedConsent) return null;
-
-  const activeDiagnosis =
-    diagnosis.final.trim() || diagnosis.provisional.trim() || "—";
+  const diagList =
+    diagnosis.finalList.length > 0
+      ? diagnosis.finalList
+      : diagnosis.provisionalList;
 
   return (
-    <div className="hidden print:block print-page break-before-page">
+    <div className={`hidden print:block print-page break-before-page ${fontClass}`}>
       <Letterhead />
 
       {/* Title */}
       <h2 className="mb-0.5 text-center text-base font-bold text-gray-900">
-        {selectedConsent.procedureName.toUpperCase()} — CONSENT FORM
+        {proc.procedureName.toUpperCase()} — {uiLabels.consentForm.toUpperCase()}
       </h2>
       <p className="mb-3 text-center text-[10px] text-gray-600">
-        {selectedConsent.departmentHeader}
+        {proc.departmentHeader}
       </p>
 
       {/* Laterality & Diagnosis Summary Strip */}
       <div className="mb-3 grid grid-cols-4 gap-2 rounded border border-gray-400 bg-gray-50 p-2 text-[10px] break-inside-avoid">
         <div>
-          <strong>Patient:</strong> {patient.name || "—"}
+          <strong>{uiLabels.patientName}:</strong> {patient.name || "—"}
         </div>
         <div>
-          <strong>Age/Sex:</strong> {patient.age || "—"}/{patient.sex || "—"}
+          <strong>{uiLabels.ageSex}:</strong> {patient.age || "—"}/
+          {patient.sex || "—"}
         </div>
         <div>
-          <strong>CR No:</strong> {patient.crNumber || "—"}
+          <strong>{uiLabels.crNumber}:</strong> {patient.crNumber || "—"}
         </div>
         <div>
-          <strong>Side:</strong> {patient.side}
+          <strong>{uiLabels.side}:</strong> {entry.side}
         </div>
         <div className="col-span-2">
-          <strong>Diagnosis:</strong> {activeDiagnosis}
+          <strong>{uiLabels.diagnosis}:</strong>{" "}
+          {diagList.length === 0 ? (
+            "—"
+          ) : (
+            <ol className="ml-4 list-decimal">
+              {diagList.map((d) => (
+                <li key={d.id}>
+                  {d.text || "—"} ({d.side})
+                  {d.notes ? ` — ${d.notes}` : ""}
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
         <div>
-          <strong>Surgeon:</strong>{" "}
+          <strong>{uiLabels.operatingSurgeon}:</strong>{" "}
           {clinicProfile?.doctorName ? `Dr. ${clinicProfile.doctorName}` : "—"}
         </div>
         <div>
-          <strong>Date:</strong> {patient.date || "—"}
+          <strong>{uiLabels.date}:</strong> {patient.date || "—"}
         </div>
       </div>
 
       {/* Verbatim Consent Body Sections */}
-      {selectedConsent.bodySections.map((section) => (
+      {proc.bodySections.map((section) => (
         <div key={section.id} className="mb-2 break-inside-avoid">
           <h3 className="mb-0.5 text-[10px] font-bold uppercase text-gray-900">
             {section.title}
@@ -105,9 +139,9 @@ export default function PrintConsent() {
         </div>
       ))}
 
-      {consent.customNotes.trim() && (
+      {entry.customNotes.trim() && (
         <div className="mb-3 rounded border border-gray-300 p-2 text-[10px] break-inside-avoid">
-          <strong>Additional Notes:</strong> {consent.customNotes}
+          <strong>Additional Notes:</strong> {entry.customNotes}
         </div>
       )}
 
@@ -116,11 +150,11 @@ export default function PrintConsent() {
         {/* Patient / Guardian */}
         <div className="text-center">
           <p className="mb-1 min-h-[28px] text-[9px] text-gray-700">
-            {selectedConsent.signatureClauses.patientConsentText}
+            {proc.signatureClauses.patientConsentText}
           </p>
-          {consent.signatures.patient ? (
+          {entry.signatures.patient ? (
             <img
-              src={consent.signatures.patient}
+              src={entry.signatures.patient}
               alt="Patient signature"
               className="mx-auto h-14 object-contain"
             />
@@ -130,15 +164,13 @@ export default function PrintConsent() {
           <p className="mt-1 text-[10px] font-semibold text-gray-900">
             {patient.name || "___________________"}
           </p>
-          {consent.patientRelation && (
-            <p className="text-[9px] text-gray-600">
-              ({consent.patientRelation})
-            </p>
+          {entry.patientRelation && (
+            <p className="text-[9px] text-gray-600">({entry.patientRelation})</p>
           )}
-          <p className="text-[9px] text-gray-600">Patient / Guardian</p>
-          {consent.signedAt.patient && (
+          <p className="text-[9px] text-gray-600">{uiLabels.patientGuardian}</p>
+          {entry.signedAt.patient && (
             <p className="text-[8px] text-gray-400">
-              {new Date(consent.signedAt.patient).toLocaleString()}
+              {new Date(entry.signedAt.patient).toLocaleString()}
             </p>
           )}
         </div>
@@ -146,9 +178,9 @@ export default function PrintConsent() {
         {/* Witness */}
         <div className="text-center">
           <p className="mb-1 min-h-[28px] text-[9px] text-gray-700">&nbsp;</p>
-          {consent.signatures.witness ? (
+          {entry.signatures.witness ? (
             <img
-              src={consent.signatures.witness}
+              src={entry.signatures.witness}
               alt="Witness signature"
               className="mx-auto h-14 object-contain"
             />
@@ -156,12 +188,12 @@ export default function PrintConsent() {
             <div className="mx-auto h-14 w-full border-b border-gray-400" />
           )}
           <p className="mt-1 text-[10px] font-semibold text-gray-900">
-            {consent.witnessName || "___________________"}
+            {entry.witnessName || "___________________"}
           </p>
-          <p className="text-[9px] text-gray-600">Witness</p>
-          {consent.signedAt.witness && (
+          <p className="text-[9px] text-gray-600">{uiLabels.witness}</p>
+          {entry.signedAt.witness && (
             <p className="text-[8px] text-gray-400">
-              {new Date(consent.signedAt.witness).toLocaleString()}
+              {new Date(entry.signedAt.witness).toLocaleString()}
             </p>
           )}
         </div>
@@ -169,11 +201,11 @@ export default function PrintConsent() {
         {/* Operating Surgeon */}
         <div className="text-center">
           <p className="mb-1 min-h-[28px] text-[9px] text-gray-700">
-            {selectedConsent.signatureClauses.surgeonDeclarationText}
+            {proc.signatureClauses.surgeonDeclarationText}
           </p>
-          {consent.signatures.surgeon ? (
+          {entry.signatures.surgeon ? (
             <img
-              src={consent.signatures.surgeon}
+              src={entry.signatures.surgeon}
               alt="Surgeon signature"
               className="mx-auto h-14 object-contain"
             />
@@ -185,10 +217,10 @@ export default function PrintConsent() {
               ? `Dr. ${clinicProfile.doctorName}`
               : "___________________"}
           </p>
-          <p className="text-[9px] text-gray-600">Operating Surgeon</p>
-          {consent.signedAt.surgeon && (
+          <p className="text-[9px] text-gray-600">{uiLabels.operatingSurgeon}</p>
+          {entry.signedAt.surgeon && (
             <p className="text-[8px] text-gray-400">
-              {new Date(consent.signedAt.surgeon).toLocaleString()}
+              {new Date(entry.signedAt.surgeon).toLocaleString()}
             </p>
           )}
         </div>
@@ -200,5 +232,38 @@ export default function PrintConsent() {
         date={patient.date}
       />
     </div>
+  );
+}
+
+export default function PrintConsent() {
+  const { activeCase, clinicProfile, bilingualPrint } = useAppStore();
+  const { patient, diagnosis, consents } = activeCase;
+
+  return (
+    <>
+      {consents.map((entry) => {
+        if (!entry.consentTemplateId) return null;
+        return (
+          <div key={entry.id}>
+            <SinglePrintableConsent
+              entry={entry}
+              lang={entry.language}
+              patient={patient}
+              diagnosis={diagnosis}
+              clinicProfile={clinicProfile}
+            />
+            {bilingualPrint && entry.language !== "en" && (
+              <SinglePrintableConsent
+                entry={entry}
+                lang="en"
+                patient={patient}
+                diagnosis={diagnosis}
+                clinicProfile={clinicProfile}
+              />
+            )}
+          </div>
+        );
+      })}
+    </>
   );
 }

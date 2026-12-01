@@ -46,8 +46,9 @@ export default function AppShell() {
       updatedAt: now,
       patient: activeCase.patient,
       exam: activeCase.exam,
+      modules: activeCase.modules,
       diagnosis: activeCase.diagnosis,
-      consent: activeCase.consent,
+      consents: activeCase.consents,
     };
 
     if (activeCaseId) {

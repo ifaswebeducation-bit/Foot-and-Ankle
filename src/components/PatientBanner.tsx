@@ -86,12 +86,23 @@ export default function PatientBanner() {
           >
             New Patient
           </button>
-          {(activeCase.diagnosis.final || activeCase.diagnosis.provisional) && (
-            <div className="truncate text-xs text-gray-600">
-              <span className="font-semibold text-gray-800">Dx:</span>{" "}
-              {activeCase.diagnosis.final || activeCase.diagnosis.provisional}
-            </div>
-          )}
+          {(() => {
+            const list =
+              activeCase.diagnosis.finalList.length > 0
+                ? activeCase.diagnosis.finalList
+                : activeCase.diagnosis.provisionalList;
+            const dxSummary = list
+              .map((d) => (d.text ? `${d.text} (${d.side})` : ""))
+              .filter(Boolean)
+              .join("; ");
+            if (!dxSummary) return null;
+            return (
+              <div className="truncate text-xs text-gray-600">
+                <span className="font-semibold text-gray-800">Dx:</span>{" "}
+                {dxSummary}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

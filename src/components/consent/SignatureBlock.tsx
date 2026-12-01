@@ -2,19 +2,28 @@
 
 import { useRef, useEffect } from "react";
 import { useAppStore } from "@/lib/store";
+import type { ConsentEntry } from "@/lib/types";
+import type { ConsentUiLabels } from "@/data/consentUiLabels";
+import { CONSENT_UI_LABELS } from "@/data/consentUiLabels";
 import { Eraser } from "lucide-react";
 
 type SignatureRole = "patient" | "witness" | "surgeon";
 
 interface PadProps {
+  consent: ConsentEntry;
   role: SignatureRole;
   title: string;
   declaration?: string;
 }
 
-function SignaturePad({ role, title, declaration }: PadProps) {
-  const { activeCase, clinicProfile, setConsent, setSignature } = useAppStore();
-  const { patient, consent } = activeCase;
+function SignaturePad({ consent, role, title, declaration }: PadProps) {
+  const {
+    activeCase,
+    clinicProfile,
+    updateConsent,
+    setConsentSignature,
+  } = useAppStore();
+  const { patient } = activeCase;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
 
@@ -36,7 +45,7 @@ function SignaturePad({ role, title, declaration }: PadProps) {
       };
       img.src = dataUrl;
     }
-  }, [dataUrl]);
+  }, [dataUrl, consent.id]);
 
   const getPos = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current!;
@@ -84,7 +93,7 @@ function SignaturePad({ role, title, declaration }: PadProps) {
     isDrawingRef.current = false;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    setSignature(role, canvas.toDataURL("image/png"));
+    setConsentSignature(consent.id, role, canvas.toDataURL("image/png"));
   };
 
   const handleClear = () => {
@@ -93,7 +102,7 @@ function SignaturePad({ role, title, declaration }: PadProps) {
     if (ctx && canvas) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
-    setSignature(role, "", "");
+    setConsentSignature(consent.id, role, "", "");
   };
 
   const displayName =
@@ -151,7 +160,9 @@ function SignaturePad({ role, title, declaration }: PadProps) {
           <input
             type="text"
             value={consent.patientRelation}
-            onChange={(e) => setConsent({ patientRelation: e.target.value })}
+            onChange={(e) =>
+              updateConsent(consent.id, { patientRelation: e.target.value })
+            }
             placeholder="Relationship if signed by Guardian/Attendant"
             className="w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
           />
@@ -162,7 +173,9 @@ function SignaturePad({ role, title, declaration }: PadProps) {
         <input
           type="text"
           value={consent.witnessName}
-          onChange={(e) => setConsent({ witnessName: e.target.value })}
+          onChange={(e) =>
+            updateConsent(consent.id, { witnessName: e.target.value })
+          }
           placeholder="Witness full name"
           className="w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
         />
@@ -185,23 +198,29 @@ function SignaturePad({ role, title, declaration }: PadProps) {
 }
 
 export default function SignatureBlock({
+  consent,
+  labels = CONSENT_UI_LABELS.en,
   patientConsentText,
   surgeonDeclarationText,
 }: {
+  consent: ConsentEntry;
+  labels?: ConsentUiLabels;
   patientConsentText?: string;
   surgeonDeclarationText?: string;
 }) {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
       <SignaturePad
+        consent={consent}
         role="patient"
-        title="Patient / Guardian"
+        title={labels.patientGuardian}
         declaration={patientConsentText}
       />
-      <SignaturePad role="witness" title="Witness" />
+      <SignaturePad consent={consent} role="witness" title={labels.witness} />
       <SignaturePad
+        consent={consent}
         role="surgeon"
-        title="Operating Surgeon"
+        title={labels.operatingSurgeon}
         declaration={surgeonDeclarationText}
       />
     </div>

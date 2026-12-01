@@ -40,14 +40,27 @@ import {
   Check,
   ArrowRight,
   RotateCcw,
+  Plus,
+  Trash2,
 } from "lucide-react";
+import PathologyAddOns from "./PathologyAddOns";
+import {
+  SiteFindingDetailStrip,
+  ToeDeformityDetailStrip,
+} from "./InlineDetailStrips";
+import { TOE_DEFORMITY_PILLS } from "@/data/footAnkleExamSchema";
+import type { Side } from "@/lib/types";
 
 export default function ExamModule() {
   const {
     activeCase,
     setExam,
     replaceExam,
-    setDiagnosis,
+    addDiagnosis,
+    updateDiagnosis,
+    removeDiagnosis,
+    copyAllProvisionalToFinal,
+    setDiagnosisNotes,
     setActiveTab,
   } = useAppStore();
   const { patient, exam, diagnosis } = activeCase;
@@ -103,17 +116,38 @@ export default function ExamModule() {
   };
 
   const handleToggleProvisionalChip = (chip: string) => {
-    const current = diagnosis.provisional
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const exists = current.some(
-      (c) => c.toLowerCase() === chip.toLowerCase(),
+    const exists = diagnosis.provisionalList.find(
+      (d) => d.text.toLowerCase() === chip.toLowerCase(),
     );
-    const next = exists
-      ? current.filter((c) => c.toLowerCase() !== chip.toLowerCase())
-      : [...current, chip];
-    setDiagnosis({ provisional: next.join(", ") });
+    if (exists) {
+      removeDiagnosis("provisionalList", exists.id);
+    } else {
+      addDiagnosis("provisionalList", chip, patient.side);
+    }
+  };
+
+  const updateToeDetail = (
+    name: string,
+    next: { toes: number[]; flexibility: "Flexible" | "Rigid" | ""; note: string },
+  ) => {
+    setExam({
+      toeDetails: {
+        ...exam.toeDetails,
+        [name]: next,
+      },
+    });
+  };
+
+  const updateSiteDetail = (
+    name: string,
+    next: { zones: string[]; note: string },
+  ) => {
+    setExam({
+      siteDetails: {
+        ...exam.siteDetails,
+        [name]: next,
+      },
+    });
   };
 
   const handleCopySummary = () => {
@@ -189,6 +223,9 @@ export default function ExamModule() {
               </button>
             </div>
           </div>
+
+          {/* PATHOLOGY ADD-ON MODULES BAR & PANELS */}
+          <PathologyAddOns />
 
           {/* 1. FOOTWEAR & GAIT */}
           <SectionCard
@@ -380,16 +417,28 @@ export default function ExamModule() {
                       />
                     )}
                   </div>
-                  <MultiPillField
-                    label="Local Findings"
-                    options={LOCAL_FINDINGS_OPTIONS}
-                    selected={exam.localFindings}
-                    onToggle={(v) =>
-                      setExam({
-                        localFindings: toggleMultiSelect(exam.localFindings, v),
-                      })
-                    }
-                  />
+                  <div>
+                    <MultiPillField
+                      label="Local Findings"
+                      options={LOCAL_FINDINGS_OPTIONS}
+                      selected={exam.localFindings}
+                      onToggle={(v) =>
+                        setExam({
+                          localFindings: toggleMultiSelect(exam.localFindings, v),
+                        })
+                      }
+                    />
+                    {exam.localFindings.map((finding) => (
+                      <SiteFindingDetailStrip
+                        key={finding}
+                        findingName={finding}
+                        detail={
+                          exam.siteDetails[finding] || { zones: [], note: "" }
+                        }
+                        onChange={(next) => updateSiteDetail(finding, next)}
+                      />
+                    ))}
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
                     <SinglePillField
                       label="McKenzie Sign"
@@ -421,14 +470,18 @@ export default function ExamModule() {
                       }
                     />
                     {exam.exostosis === "Present" && (
-                      <input
-                        type="text"
-                        value={exam.exostosisSite}
-                        onChange={(e) =>
-                          setExam({ exostosisSite: e.target.value })
+                      <SiteFindingDetailStrip
+                        findingName="Exostosis"
+                        detail={
+                          exam.siteDetails["Exostosis"] || {
+                            zones: [],
+                            note: exam.exostosisSite || "",
+                          }
                         }
-                        placeholder="Site of exostosis..."
-                        className="mt-1.5 w-full rounded border border-gray-300 px-2.5 py-1 text-xs"
+                        onChange={(next) => {
+                          updateSiteDetail("Exostosis", next);
+                          setExam({ exostosisSite: next.note });
+                        }}
                       />
                     )}
                   </div>
@@ -470,19 +523,39 @@ export default function ExamModule() {
                       })
                     }
                   />
-                  <MultiPillField
-                    label="Ray & Toe Deformities"
-                    options={RAY_TOE_DEFORMITY_OPTIONS}
-                    selected={exam.rayToeDeformities}
-                    onToggle={(v) =>
-                      setExam({
-                        rayToeDeformities: toggleMultiSelect(
-                          exam.rayToeDeformities,
-                          v,
-                        ),
-                      })
-                    }
-                  />
+                  <div>
+                    <MultiPillField
+                      label="Ray & Toe Deformities"
+                      options={RAY_TOE_DEFORMITY_OPTIONS}
+                      selected={exam.rayToeDeformities}
+                      onToggle={(v) =>
+                        setExam({
+                          rayToeDeformities: toggleMultiSelect(
+                            exam.rayToeDeformities,
+                            v,
+                          ),
+                        })
+                      }
+                    />
+                    {exam.rayToeDeformities
+                      .filter((d) =>
+                        (TOE_DEFORMITY_PILLS as readonly string[]).includes(d),
+                      )
+                      .map((deformity) => (
+                        <ToeDeformityDetailStrip
+                          key={deformity}
+                          deformityName={deformity}
+                          detail={
+                            exam.toeDetails[deformity] || {
+                              toes: [],
+                              flexibility: "",
+                              note: "",
+                            }
+                          }
+                          onChange={(next) => updateToeDetail(deformity, next)}
+                        />
+                      ))}
+                  </div>
                 </div>
               </SubCard>
 
@@ -597,14 +670,18 @@ export default function ExamModule() {
                       }
                     />
                     {exam.callosities === "Present" && (
-                      <input
-                        type="text"
-                        value={exam.callositiesSite}
-                        onChange={(e) =>
-                          setExam({ callositiesSite: e.target.value })
+                      <SiteFindingDetailStrip
+                        findingName="Callosities"
+                        detail={
+                          exam.siteDetails["Callosities"] || {
+                            zones: [],
+                            note: exam.callositiesSite || "",
+                          }
                         }
-                        placeholder="Site..."
-                        className="mt-1.5 w-full rounded border border-gray-300 px-2 py-1 text-xs"
+                        onChange={(next) => {
+                          updateSiteDetail("Callosities", next);
+                          setExam({ callositiesSite: next.note });
+                        }}
                       />
                     )}
                   </div>
@@ -618,14 +695,18 @@ export default function ExamModule() {
                       }
                     />
                     {exam.trophicUlcers === "Present" && (
-                      <input
-                        type="text"
-                        value={exam.trophicUlcersSite}
-                        onChange={(e) =>
-                          setExam({ trophicUlcersSite: e.target.value })
+                      <SiteFindingDetailStrip
+                        findingName="Trophic Ulcers"
+                        detail={
+                          exam.siteDetails["Trophic Ulcers"] || {
+                            zones: [],
+                            note: exam.trophicUlcersSite || "",
+                          }
                         }
-                        placeholder="Site..."
-                        className="mt-1.5 w-full rounded border border-gray-300 px-2 py-1 text-xs"
+                        onChange={(next) => {
+                          updateSiteDetail("Trophic Ulcers", next);
+                          setExam({ trophicUlcersSite: next.note });
+                        }}
                       />
                     )}
                   </div>
@@ -663,14 +744,30 @@ export default function ExamModule() {
             }
           >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <SinglePillField
-                label="Local Rise of Temperature"
-                options={["Absent", "Present"]}
-                value={exam.localTempRise}
-                onChange={(v) =>
-                  setExam({ localTempRise: v as "Absent" | "Present" })
-                }
-              />
+              <div>
+                <SinglePillField
+                  label="Local Rise of Temperature"
+                  options={["Absent", "Present"]}
+                  value={exam.localTempRise}
+                  onChange={(v) =>
+                    setExam({ localTempRise: v as "Absent" | "Present" })
+                  }
+                />
+                <input
+                  type="text"
+                  value={exam.palpationRemarks.localTempRise}
+                  onChange={(e) =>
+                    setExam({
+                      palpationRemarks: {
+                        ...exam.palpationRemarks,
+                        localTempRise: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Details / Remarks..."
+                  className="mt-1.5 w-full rounded border border-gray-300 px-2.5 py-1 text-xs"
+                />
+              </div>
               <div>
                 <SinglePillField
                   label="Nodules / Swelling"
@@ -681,14 +778,34 @@ export default function ExamModule() {
                   }
                 />
                 {exam.nodulesSwelling === "Present" && (
-                  <input
-                    type="text"
-                    value={exam.nodulesNote}
-                    onChange={(e) => setExam({ nodulesNote: e.target.value })}
-                    placeholder="Location / size..."
-                    className="mt-1.5 w-full rounded border border-gray-300 px-2.5 py-1 text-xs"
+                  <SiteFindingDetailStrip
+                    findingName="Nodules/Swelling"
+                    detail={
+                      exam.siteDetails["Nodules/Swelling"] || {
+                        zones: [],
+                        note: exam.nodulesNote || "",
+                      }
+                    }
+                    onChange={(next) => {
+                      updateSiteDetail("Nodules/Swelling", next);
+                      setExam({ nodulesNote: next.note });
+                    }}
                   />
                 )}
+                <input
+                  type="text"
+                  value={exam.palpationRemarks.nodulesSwelling}
+                  onChange={(e) =>
+                    setExam({
+                      palpationRemarks: {
+                        ...exam.palpationRemarks,
+                        nodulesSwelling: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Details / Remarks..."
+                  className="mt-1.5 w-full rounded border border-gray-300 px-2.5 py-1 text-xs"
+                />
               </div>
             </div>
 
@@ -707,11 +824,33 @@ export default function ExamModule() {
                   })
                 }
               />
+              {exam.tendernessLandmarks.some((l) => l !== "None") && (
+                <SiteFindingDetailStrip
+                  findingName="Tenderness"
+                  detail={
+                    exam.siteDetails["Tenderness"] || {
+                      zones: [],
+                      note: exam.tendernessNote || "",
+                    }
+                  }
+                  onChange={(next) => {
+                    updateSiteDetail("Tenderness", next);
+                    setExam({ tendernessNote: next.note });
+                  }}
+                />
+              )}
               <input
                 type="text"
-                value={exam.tendernessNote}
-                onChange={(e) => setExam({ tendernessNote: e.target.value })}
-                placeholder="Custom tenderness site / details..."
+                value={exam.palpationRemarks.tenderness}
+                onChange={(e) =>
+                  setExam({
+                    palpationRemarks: {
+                      ...exam.palpationRemarks,
+                      tenderness: e.target.value,
+                    },
+                  })
+                }
+                placeholder="Details / Remarks for tenderness..."
                 className="mt-1.5 w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs"
               />
             </div>
@@ -749,6 +888,9 @@ export default function ExamModule() {
                           {patient.side}
                         </th>
                       )}
+                      <th className="px-3 py-2 font-semibold">
+                        Details / Remarks
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -810,6 +952,22 @@ export default function ExamModule() {
                             />
                           </td>
                         )}
+                        <td className="px-3 py-2">
+                          <input
+                            type="text"
+                            value={exam.palpationRemarks[pulseKey]}
+                            onChange={(e) =>
+                              setExam({
+                                palpationRemarks: {
+                                  ...exam.palpationRemarks,
+                                  [pulseKey]: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder="Details / Remarks..."
+                            className="w-full min-w-[140px] rounded border border-gray-300 px-2 py-1 text-xs"
+                          />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -837,61 +995,141 @@ export default function ExamModule() {
                 <label className="mb-1 block text-xs font-medium text-gray-700">
                   Equinus Angle (°)
                 </label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    value={exam.equinusAngle}
+                    onChange={(e) => setExam({ equinusAngle: e.target.value })}
+                    placeholder="0"
+                    className="w-28 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={exam.deformityRemarks.equinus}
+                    onChange={(e) =>
+                      setExam({
+                        deformityRemarks: {
+                          ...exam.deformityRemarks,
+                          equinus: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Details / Remarks..."
+                    className="flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <SinglePillField
+                  label="Silfverskiöld Test"
+                  options={[
+                    "Negative",
+                    "Isolated Gastrocnemius Tightness",
+                    "Combined Gastroc-Soleus Tightness",
+                  ]}
+                  value={exam.silfverskioldTest}
+                  onChange={(v) =>
+                    setExam({
+                      silfverskioldTest: v as
+                        | "Negative"
+                        | "Isolated Gastrocnemius Tightness"
+                        | "Combined Gastroc-Soleus Tightness",
+                    })
+                  }
+                />
                 <input
-                  type="number"
-                  value={exam.equinusAngle}
-                  onChange={(e) => setExam({ equinusAngle: e.target.value })}
-                  placeholder="0"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+                  type="text"
+                  value={exam.deformityRemarks.silfverskiold}
+                  onChange={(e) =>
+                    setExam({
+                      deformityRemarks: {
+                        ...exam.deformityRemarks,
+                        silfverskiold: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Details / Remarks..."
+                  className="mt-1.5 w-full rounded border border-gray-300 px-2.5 py-1 text-xs"
                 />
               </div>
-              <SinglePillField
-                label="Silfverskiöld Test"
-                options={[
-                  "Negative",
-                  "Isolated Gastrocnemius Tightness",
-                  "Combined Gastroc-Soleus Tightness",
-                ]}
-                value={exam.silfverskioldTest}
-                onChange={(v) =>
-                  setExam({
-                    silfverskioldTest: v as
-                      | "Negative"
-                      | "Isolated Gastrocnemius Tightness"
-                      | "Combined Gastroc-Soleus Tightness",
-                  })
-                }
-              />
-              <SinglePillField
-                label="Heel Varus / Valgus (Standing)"
-                options={["Neutral", "Varus", "Valgus"]}
-                value={exam.heelStanding}
-                onChange={(v) =>
-                  setExam({
-                    heelStanding: v as "Neutral" | "Varus" | "Valgus",
-                  })
-                }
-              />
-              <SinglePillField
-                label="Heel Varus / Valgus (Prone)"
-                options={["Neutral", "Varus", "Valgus"]}
-                value={exam.heelProne}
-                onChange={(v) =>
-                  setExam({
-                    heelProne: v as "Neutral" | "Varus" | "Valgus",
-                  })
-                }
-              />
-              <SinglePillField
-                label="Arch Deformity"
-                options={["Neutral", "Cavus", "Planus"]}
-                value={exam.archDeformity}
-                onChange={(v) =>
-                  setExam({
-                    archDeformity: v as "Neutral" | "Cavus" | "Planus",
-                  })
-                }
-              />
+              <div>
+                <SinglePillField
+                  label="Heel Varus / Valgus (Standing)"
+                  options={["Neutral", "Varus", "Valgus"]}
+                  value={exam.heelStanding}
+                  onChange={(v) =>
+                    setExam({
+                      heelStanding: v as "Neutral" | "Varus" | "Valgus",
+                    })
+                  }
+                />
+                <input
+                  type="text"
+                  value={exam.deformityRemarks.heelStanding}
+                  onChange={(e) =>
+                    setExam({
+                      deformityRemarks: {
+                        ...exam.deformityRemarks,
+                        heelStanding: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Details / Remarks..."
+                  className="mt-1.5 w-full rounded border border-gray-300 px-2.5 py-1 text-xs"
+                />
+              </div>
+              <div>
+                <SinglePillField
+                  label="Heel Varus / Valgus (Prone)"
+                  options={["Neutral", "Varus", "Valgus"]}
+                  value={exam.heelProne}
+                  onChange={(v) =>
+                    setExam({
+                      heelProne: v as "Neutral" | "Varus" | "Valgus",
+                    })
+                  }
+                />
+                <input
+                  type="text"
+                  value={exam.deformityRemarks.heelProne}
+                  onChange={(e) =>
+                    setExam({
+                      deformityRemarks: {
+                        ...exam.deformityRemarks,
+                        heelProne: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Details / Remarks..."
+                  className="mt-1.5 w-full rounded border border-gray-300 px-2.5 py-1 text-xs"
+                />
+              </div>
+              <div>
+                <SinglePillField
+                  label="Arch Deformity"
+                  options={["Neutral", "Cavus", "Planus"]}
+                  value={exam.archDeformity}
+                  onChange={(v) =>
+                    setExam({
+                      archDeformity: v as "Neutral" | "Cavus" | "Planus",
+                    })
+                  }
+                />
+                <input
+                  type="text"
+                  value={exam.deformityRemarks.archDeformity}
+                  onChange={(e) =>
+                    setExam({
+                      deformityRemarks: {
+                        ...exam.deformityRemarks,
+                        archDeformity: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Details / Remarks..."
+                  className="mt-1.5 w-full rounded border border-gray-300 px-2.5 py-1 text-xs"
+                />
+              </div>
             </div>
           </SectionCard>
 
@@ -909,97 +1147,117 @@ export default function ExamModule() {
                     <th className="px-3 py-2 font-semibold">Joint</th>
                     <th className="px-3 py-2 font-semibold">Movement</th>
                     <th className="px-3 py-2 font-semibold">Normal Range</th>
-                    {isBilateral ? (
-                      <>
-                        <th className="px-3 py-2 font-semibold">L (°)</th>
-                        <th className="px-3 py-2 font-semibold">R (°)</th>
-                      </>
-                    ) : (
+                      {isBilateral ? (
+                        <>
+                          <th className="px-3 py-2 font-semibold">L (°)</th>
+                          <th className="px-3 py-2 font-semibold">R (°)</th>
+                        </>
+                      ) : (
+                        <th className="px-3 py-2 font-semibold">
+                          {patient.side} (°)
+                        </th>
+                      )}
                       <th className="px-3 py-2 font-semibold">
-                        {patient.side} (°)
+                        Details / Remarks
                       </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {ROM_DEFINITIONS.map((r) => {
-                    const current = exam.rom[r.id] || { left: "", right: "" };
-                    return (
-                      <tr key={r.id} className="hover:bg-gray-50/50">
-                        <td className="px-3 py-1.5 font-semibold text-gray-800">
-                          {r.joint}
-                        </td>
-                        <td className="px-3 py-1.5 text-gray-700">
-                          {r.movement}
-                        </td>
-                        <td className="px-3 py-1.5 text-gray-500">
-                          {r.normalRange}
-                        </td>
-                        {isBilateral ? (
-                          <>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {ROM_DEFINITIONS.map((r) => {
+                      const current = exam.rom[r.id] || { left: "", right: "" };
+                      const remark = exam.romRemarks[r.id] || "";
+                      return (
+                        <tr key={r.id} className="hover:bg-gray-50/50">
+                          <td className="px-3 py-1.5 font-semibold text-gray-800">
+                            {r.joint}
+                          </td>
+                          <td className="px-3 py-1.5 text-gray-700">
+                            {r.movement}
+                          </td>
+                          <td className="px-3 py-1.5 text-gray-500">
+                            {r.normalRange}
+                          </td>
+                          {isBilateral ? (
+                            <>
+                              <td className="px-3 py-1.5">
+                                <input
+                                  type="text"
+                                  value={current.left}
+                                  onChange={(e) =>
+                                    setExam({
+                                      rom: {
+                                        ...exam.rom,
+                                        [r.id]: {
+                                          ...current,
+                                          left: e.target.value,
+                                        },
+                                      },
+                                    })
+                                  }
+                                  placeholder={r.normalUpper}
+                                  className="w-20 rounded border border-gray-300 px-2 py-1 text-xs"
+                                />
+                              </td>
+                              <td className="px-3 py-1.5">
+                                <input
+                                  type="text"
+                                  value={current.right}
+                                  onChange={(e) =>
+                                    setExam({
+                                      rom: {
+                                        ...exam.rom,
+                                        [r.id]: {
+                                          ...current,
+                                          right: e.target.value,
+                                        },
+                                      },
+                                    })
+                                  }
+                                  placeholder={r.normalUpper}
+                                  className="w-20 rounded border border-gray-300 px-2 py-1 text-xs"
+                                />
+                              </td>
+                            </>
+                          ) : (
                             <td className="px-3 py-1.5">
                               <input
                                 type="text"
-                                value={current.left}
+                                value={current[singleSideKey]}
                                 onChange={(e) =>
                                   setExam({
                                     rom: {
                                       ...exam.rom,
                                       [r.id]: {
                                         ...current,
-                                        left: e.target.value,
+                                        [singleSideKey]: e.target.value,
                                       },
                                     },
                                   })
                                 }
                                 placeholder={r.normalUpper}
-                                className="w-20 rounded border border-gray-300 px-2 py-1 text-xs"
+                                className="w-24 rounded border border-gray-300 px-2 py-1 text-xs"
                               />
                             </td>
-                            <td className="px-3 py-1.5">
-                              <input
-                                type="text"
-                                value={current.right}
-                                onChange={(e) =>
-                                  setExam({
-                                    rom: {
-                                      ...exam.rom,
-                                      [r.id]: {
-                                        ...current,
-                                        right: e.target.value,
-                                      },
-                                    },
-                                  })
-                                }
-                                placeholder={r.normalUpper}
-                                className="w-20 rounded border border-gray-300 px-2 py-1 text-xs"
-                              />
-                            </td>
-                          </>
-                        ) : (
+                          )}
                           <td className="px-3 py-1.5">
                             <input
                               type="text"
-                              value={current[singleSideKey]}
+                              value={remark}
                               onChange={(e) =>
                                 setExam({
-                                  rom: {
-                                    ...exam.rom,
-                                    [r.id]: {
-                                      ...current,
-                                      [singleSideKey]: e.target.value,
-                                    },
+                                  romRemarks: {
+                                    ...exam.romRemarks,
+                                    [r.id]: e.target.value,
                                   },
                                 })
                               }
-                              placeholder={r.normalUpper}
-                              className="w-24 rounded border border-gray-300 px-2 py-1 text-xs"
+                              placeholder="Details / Remarks..."
+                              className="w-full min-w-[140px] rounded border border-gray-300 px-2 py-1 text-xs"
                             />
                           </td>
-                        )}
-                      </tr>
-                    );
-                  })}
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
@@ -1087,6 +1345,20 @@ export default function ExamModule() {
                           }
                         />
                       )}
+                      <input
+                        type="text"
+                        value={exam.sensoryRemarks[d.id]}
+                        onChange={(e) =>
+                          setExam({
+                            sensoryRemarks: {
+                              ...exam.sensoryRemarks,
+                              [d.id]: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Details / Remarks..."
+                        className="w-full rounded border border-gray-300 px-2 py-1 text-xs sm:w-44"
+                      />
                     </div>
                   ))}
                 </div>
@@ -1166,6 +1438,20 @@ export default function ExamModule() {
                           }
                         />
                       )}
+                      <input
+                        type="text"
+                        value={exam.motorRemarks[m.id]}
+                        onChange={(e) =>
+                          setExam({
+                            motorRemarks: {
+                              ...exam.motorRemarks,
+                              [m.id]: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Details / Remarks..."
+                        className="w-full rounded border border-gray-300 px-2 py-1 text-xs sm:w-44"
+                      />
                     </div>
                   ))}
                 </div>
@@ -1276,8 +1562,8 @@ export default function ExamModule() {
                                   },
                                 })
                               }
-                              placeholder="Note..."
-                              className="w-36 rounded border border-gray-300 px-2 py-1 text-xs"
+                              placeholder="Details / Remarks..."
+                              className="w-40 rounded border border-gray-300 px-2 py-1 text-xs"
                             />
                           </div>
                         </div>
@@ -1291,17 +1577,27 @@ export default function ExamModule() {
 
           {/* 8. DIAGNOSIS & CLINICAL PLAN */}
           <SectionCard id="diagnosis-plan" title="8. Diagnosis & Clinical Plan">
-            <div className="space-y-4">
-              {/* Provisional Diagnosis */}
+            <div className="space-y-5">
+              {/* Provisional Diagnoses */}
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                  Provisional Diagnosis (Quick-Pick Chips + Free Text)
-                </label>
-                <div className="mb-2 flex flex-wrap gap-1.5">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-xs font-semibold text-gray-700">
+                    Provisional Diagnoses (Quick-Pick Chips + Multi-Row List)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => addDiagnosis("provisionalList", "", patient.side)}
+                    className="flex items-center gap-1 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Diagnosis
+                  </button>
+                </div>
+                <div className="mb-2.5 flex flex-wrap gap-1.5">
                   {PROVISIONAL_DIAGNOSIS_CHIPS.map((chip) => {
-                    const active = diagnosis.provisional
-                      .toLowerCase()
-                      .includes(chip.toLowerCase());
+                    const active = diagnosis.provisionalList.some(
+                      (d) => d.text.toLowerCase() === chip.toLowerCase(),
+                    );
                     return (
                       <button
                         key={chip}
@@ -1318,40 +1614,157 @@ export default function ExamModule() {
                     );
                   })}
                 </div>
-                <input
-                  type="text"
-                  value={diagnosis.provisional}
-                  onChange={(e) =>
-                    setDiagnosis({ provisional: e.target.value })
-                  }
-                  placeholder="Enter provisional diagnosis..."
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
-                />
+                {diagnosis.provisionalList.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-gray-300 p-2.5 text-center text-xs text-gray-400">
+                    Tap a chip above or click <strong>+ Add Diagnosis</strong> to
+                    add provisional diagnoses.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {diagnosis.provisionalList.map((d, idx) => (
+                      <div
+                        key={d.id}
+                        className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50/50 p-2 sm:flex-row sm:items-center"
+                      >
+                        <span className="text-xs font-bold text-gray-500 w-5">
+                          {idx + 1}.
+                        </span>
+                        <input
+                          type="text"
+                          value={d.text}
+                          onChange={(e) =>
+                            updateDiagnosis("provisionalList", d.id, {
+                              text: e.target.value,
+                            })
+                          }
+                          placeholder="Diagnosis..."
+                          className="flex-1 rounded border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-900"
+                        />
+                        <select
+                          value={d.side}
+                          onChange={(e) =>
+                            updateDiagnosis("provisionalList", d.id, {
+                              side: e.target.value as Side,
+                            })
+                          }
+                          className="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                        >
+                          <option value="Left">Left</option>
+                          <option value="Right">Right</option>
+                          <option value="Bilateral">Bilateral</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={d.notes}
+                          onChange={(e) =>
+                            updateDiagnosis("provisionalList", d.id, {
+                              notes: e.target.value,
+                            })
+                          }
+                          placeholder="Notes..."
+                          className="sm:w-44 rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeDiagnosis("provisionalList", d.id)
+                          }
+                          className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Final Diagnosis */}
+              {/* Final Diagnoses */}
               <div>
-                <div className="mb-1.5 flex items-center justify-between">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-gray-700">
-                    Final Diagnosis
+                    Final Diagnoses
                   </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDiagnosis({ final: diagnosis.provisional })
-                    }
-                    className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
-                  >
-                    Copy from Provisional
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={copyAllProvisionalToFinal}
+                      className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                    >
+                      Copy All Provisional → Final
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addDiagnosis("finalList", "", patient.side)}
+                      className="flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Diagnosis
+                    </button>
+                  </div>
                 </div>
-                <input
-                  type="text"
-                  value={diagnosis.final}
-                  onChange={(e) => setDiagnosis({ final: e.target.value })}
-                  placeholder="Enter final diagnosis..."
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
-                />
+                {diagnosis.finalList.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-gray-300 p-2.5 text-center text-xs text-gray-400">
+                    No final diagnoses yet. Click{" "}
+                    <strong>Copy All Provisional → Final</strong> or{" "}
+                    <strong>+ Add Diagnosis</strong>.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {diagnosis.finalList.map((d, idx) => (
+                      <div
+                        key={d.id}
+                        className="flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50/30 p-2 sm:flex-row sm:items-center"
+                      >
+                        <span className="text-xs font-bold text-emerald-700 w-5">
+                          {idx + 1}.
+                        </span>
+                        <input
+                          type="text"
+                          value={d.text}
+                          onChange={(e) =>
+                            updateDiagnosis("finalList", d.id, {
+                              text: e.target.value,
+                            })
+                          }
+                          placeholder="Final diagnosis..."
+                          className="flex-1 rounded border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-900"
+                        />
+                        <select
+                          value={d.side}
+                          onChange={(e) =>
+                            updateDiagnosis("finalList", d.id, {
+                              side: e.target.value as Side,
+                            })
+                          }
+                          className="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                        >
+                          <option value="Left">Left</option>
+                          <option value="Right">Right</option>
+                          <option value="Bilateral">Bilateral</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={d.notes}
+                          onChange={(e) =>
+                            updateDiagnosis("finalList", d.id, {
+                              notes: e.target.value,
+                            })
+                          }
+                          placeholder="Notes..."
+                          className="sm:w-44 rounded border border-gray-300 bg-white px-2 py-1 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeDiagnosis("finalList", d.id)}
+                          className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Plan / Notes */}
@@ -1362,7 +1775,7 @@ export default function ExamModule() {
                 <textarea
                   rows={2}
                   value={diagnosis.notes}
-                  onChange={(e) => setDiagnosis({ notes: e.target.value })}
+                  onChange={(e) => setDiagnosisNotes(e.target.value)}
                   placeholder="Investigations, conservative trial, or planned surgical procedure..."
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
                 />

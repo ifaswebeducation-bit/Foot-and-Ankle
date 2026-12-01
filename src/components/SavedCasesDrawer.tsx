@@ -3,8 +3,8 @@
 import { useState, useCallback } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
-import { useAppStore } from "@/lib/store";
-import type { PatientCase } from "@/lib/types";
+import { normalizeActiveCase, useAppStore } from "@/lib/store";
+import type { DiagnosisEntry, DiagnosisState, PatientCase } from "@/lib/types";
 import { createInitialExamState } from "@/data/footAnkleExamSchema";
 import { X, Trash2, Download, Upload, AlertTriangle } from "lucide-react";
 
@@ -30,45 +30,32 @@ export default function SavedCasesDrawer() {
   const handleLoadCase = useCallback(
     (c: PatientCase) => {
       if (c.patient && c.exam) {
-        loadCase(c.id ?? null, {
-          patient: c.patient,
-          exam: c.exam,
-          diagnosis: c.diagnosis || { provisional: "", final: "", notes: "" },
-          consent: c.consent || {
-            selectedConsentId: "",
-            witnessName: "",
-            patientRelation: "",
-            customNotes: "",
-            acknowledgments: {},
-            signatures: { patient: "", surgeon: "", witness: "" },
-            signedAt: { patient: "", surgeon: "", witness: "" },
-          },
-        });
+        loadCase(
+          c.id ?? null,
+          normalizeActiveCase(c as unknown as Record<string, unknown>),
+        );
       } else {
         // Fallback for any legacy v1 case records
         const legacy = c as unknown as Record<string, unknown>;
-        loadCase(c.id ?? null, {
-          patient: {
-            name: (legacy.patientName as string) || "",
-            age: (legacy.age as string) || "",
-            sex: (legacy.sex as PatientCase["patient"]["sex"]) || "Male",
-            crNumber: (legacy.uhid as string) || "",
-            phone: (legacy.phone as string) || "",
-            side: (legacy.side as PatientCase["patient"]["side"]) || "Right",
-            date: c.updatedAt.split("T")[0],
-          },
-          exam: createInitialExamState(),
-          diagnosis: { provisional: "", final: "", notes: "" },
-          consent: {
-            selectedConsentId: (legacy.consentProcedure as string) || "",
-            witnessName: "",
-            patientRelation: "",
-            customNotes: "",
-            acknowledgments: {},
-            signatures: { patient: "", surgeon: "", witness: "" },
-            signedAt: { patient: "", surgeon: "", witness: "" },
-          },
-        });
+        loadCase(
+          c.id ?? null,
+          normalizeActiveCase({
+            patient: {
+              name: (legacy.patientName as string) || "",
+              age: (legacy.age as string) || "",
+              sex: (legacy.sex as PatientCase["patient"]["sex"]) || "Male",
+              crNumber: (legacy.uhid as string) || "",
+              phone: (legacy.phone as string) || "",
+              side: (legacy.side as PatientCase["patient"]["side"]) || "Right",
+              date: c.updatedAt.split("T")[0],
+            },
+            exam: createInitialExamState(),
+            diagnosis: { provisionalList: [], finalList: [], notes: "" },
+            consent: {
+              selectedConsentId: (legacy.consentProcedure as string) || "",
+            },
+          }),
+        );
       }
       setShowSavedCases(false);
     },
@@ -236,7 +223,18 @@ export default function SavedCasesDrawer() {
                 const side = c.patient?.side || "";
                 const age = c.patient?.age || "";
                 const sex = c.patient?.sex || "";
-                const dx = c.diagnosis?.final || c.diagnosis?.provisional || "";
+                const diagObj = c.diagnosis as Partial<DiagnosisState> & {
+                  final?: string;
+                  provisional?: string;
+                };
+                const firstFinal = (diagObj?.finalList as DiagnosisEntry[] | undefined)?.[0]?.text;
+                const firstProv = (diagObj?.provisionalList as DiagnosisEntry[] | undefined)?.[0]?.text;
+                const dx =
+                  firstFinal ||
+                  firstProv ||
+                  diagObj?.final ||
+                  diagObj?.provisional ||
+                  "";
                 return (
                   <div
                     key={c.id}

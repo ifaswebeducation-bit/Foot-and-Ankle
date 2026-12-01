@@ -1,8 +1,9 @@
 import type {
   ClinicProfile,
+  ConsentEntry,
+  ConsentLanguage,
   ConsentProcedure,
   ConsentRawFile,
-  ConsentState,
   ParsedConsentSection,
   PatientInfo,
 } from "./types";
@@ -27,6 +28,8 @@ export function unescapeConsentText(text: string): string {
 export function parseConsentJson(
   raw: ConsentRawFile,
   fileName: string,
+  language: ConsentLanguage = "en",
+  isFallbackEnglish = false,
 ): ConsentProcedure {
   const stitched = raw.chunks.map((c) => c.text).join("\n\n");
   const unescaped = unescapeConsentText(stitched);
@@ -67,6 +70,8 @@ export function parseConsentJson(
     fileName,
     procedureName,
     departmentHeader,
+    language,
+    isFallbackEnglish,
     bodySections,
     signatureClauses,
   };
@@ -195,7 +200,7 @@ function classifySection(title: string): ParsedConsentSection["category"] {
 export interface AutoFillContext {
   patient: PatientInfo;
   clinicProfile: ClinicProfile | null;
-  consent: ConsentState;
+  consent: ConsentEntry;
 }
 
 /**

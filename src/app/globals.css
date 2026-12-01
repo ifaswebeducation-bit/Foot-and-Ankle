@@ -16,6 +16,29 @@ body {
   color: var(--foreground);
 }
 
+/* ---- Indic Font Helpers for Consent Screen & Print ---- */
+.font-lang-en {
+  font-family: var(--font-inter), sans-serif;
+}
+.font-lang-hi {
+  font-family: var(--font-noto-devanagari), var(--font-inter), sans-serif;
+}
+.font-lang-gu {
+  font-family: var(--font-noto-gujarati), var(--font-inter), sans-serif;
+}
+.font-lang-pa {
+  font-family: var(--font-noto-gurmukhi), var(--font-inter), sans-serif;
+}
+.font-lang-ta {
+  font-family: var(--font-noto-tamil), var(--font-inter), sans-serif;
+}
+.font-lang-ml {
+  font-family: var(--font-noto-malayalam), var(--font-inter), sans-serif;
+}
+.font-lang-kn {
+  font-family: var(--font-noto-kannada), var(--font-inter), sans-serif;
+}
+
 /* ---- Print Styles ---- */
 @media print {
   @page {

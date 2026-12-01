@@ -14,12 +14,17 @@ export default function PrintExam() {
     [activeCase],
   );
 
+  const hasDiag =
+    diagnosis.provisionalList.length > 0 ||
+    diagnosis.finalList.length > 0 ||
+    diagnosis.notes.trim().length > 0;
+
   return (
     <div className="hidden print:block print-page">
       <Letterhead />
 
       <h2 className="mb-1 text-center text-base font-bold text-gray-900">
-        FOOT & ANKLE EXAMINATION REPORT
+        FOOT &amp; ANKLE EXAMINATION REPORT
       </h2>
 
       {/* Patient Info */}
@@ -45,16 +50,32 @@ export default function PrintExam() {
       </div>
 
       {/* Diagnosis Highlight */}
-      {(diagnosis.provisional || diagnosis.final) && (
-        <div className="mb-3 rounded border border-gray-300 bg-gray-50 p-2 text-xs break-inside-avoid">
-          {diagnosis.provisional && (
+      {hasDiag && (
+        <div className="mb-3 space-y-1.5 rounded border border-gray-300 bg-gray-50 p-2 text-xs break-inside-avoid">
+          {diagnosis.provisionalList.length > 0 && (
             <div>
-              <strong>Provisional Diagnosis:</strong> {diagnosis.provisional}
+              <strong>Provisional Diagnoses:</strong>
+              <ol className="ml-4 list-decimal">
+                {diagnosis.provisionalList.map((d) => (
+                  <li key={d.id}>
+                    {d.text || "—"} ({d.side})
+                    {d.notes ? ` — ${d.notes}` : ""}
+                  </li>
+                ))}
+              </ol>
             </div>
           )}
-          {diagnosis.final && (
+          {diagnosis.finalList.length > 0 && (
             <div>
-              <strong>Final Diagnosis:</strong> {diagnosis.final}
+              <strong>Final Diagnoses:</strong>
+              <ol className="ml-4 list-decimal">
+                {diagnosis.finalList.map((d) => (
+                  <li key={d.id}>
+                    {d.text || "—"} ({d.side})
+                    {d.notes ? ` — ${d.notes}` : ""}
+                  </li>
+                ))}
+              </ol>
             </div>
           )}
           {diagnosis.notes && (

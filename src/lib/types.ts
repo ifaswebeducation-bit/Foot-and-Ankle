@@ -16,6 +16,7 @@ export interface ClinicProfile {
 
 export type Side = "Left" | "Right" | "Bilateral";
 export type Sex = "Male" | "Female" | "Other" | "";
+export type ConsentLanguage = "en" | "hi" | "gu" | "pa" | "ta" | "ml" | "kn";
 
 export interface PatientInfo {
   name: string;
@@ -41,6 +42,17 @@ export interface BilateralValue<T> {
 export interface SpecialTestEntry {
   left: SpecialTestResult;
   right: SpecialTestResult;
+  note: string;
+}
+
+export interface ToeDeformityDetail {
+  toes: number[];
+  flexibility: "Flexible" | "Rigid" | "";
+  note: string;
+}
+
+export interface SiteFindingDetail {
+  zones: string[];
   note: string;
 }
 
@@ -88,6 +100,10 @@ export interface FootAnkleExamState {
   trophicUlcersSite: string;
   webSpaceFungal: "Absent" | "Present";
 
+  /* Inline detailing for Toe Deformities & Site-Specific Findings */
+  toeDetails: Record<string, ToeDeformityDetail>;
+  siteDetails: Record<string, SiteFindingDetail>;
+
   /* 3. Palpation & Vascular */
   localTempRise: "Absent" | "Present";
   tendernessLandmarks: string[];
@@ -100,6 +116,14 @@ export interface FootAnkleExamState {
     dpa: BilateralValue<PulseGrade>;
   };
   pulsesComparable: boolean;
+  palpationRemarks: {
+    localTempRise: string;
+    tenderness: string;
+    nodulesSwelling: string;
+    ata: string;
+    pta: string;
+    dpa: string;
+  };
 
   /* 4. Deformity */
   equinusAngle: string;
@@ -110,9 +134,17 @@ export interface FootAnkleExamState {
   heelStanding: "Neutral" | "Varus" | "Valgus";
   heelProne: "Neutral" | "Varus" | "Valgus";
   archDeformity: "Neutral" | "Cavus" | "Planus";
+  deformityRemarks: {
+    equinus: string;
+    silfverskiold: string;
+    heelStanding: string;
+    heelProne: string;
+    archDeformity: string;
+  };
 
   /* 5. Movements (ROM) */
   rom: Record<string, BilateralValue<string>>;
+  romRemarks: Record<string, string>;
 
   /* 6. Neurology */
   sensory: {
@@ -125,19 +157,124 @@ export interface FootAnkleExamState {
     l5: BilateralValue<MotorPower>;
     s1: BilateralValue<MotorPower>;
   };
+  sensoryRemarks: {
+    l4: string;
+    l5: string;
+    s1: string;
+  };
+  motorRemarks: {
+    l4: string;
+    l5: string;
+    s1: string;
+  };
 
   /* 7. Special Tests */
   specialTests: Record<string, SpecialTestEntry>;
 }
 
-export interface DiagnosisState {
-  provisional: string;
-  final: string;
+/* ---- Pathology Add-On Modules ---- */
+export interface DiabeticUlcerEntry {
+  id: string;
+  side: "Left" | "Right";
+  sites: string[];
+  customSite: string;
+  lengthCm: string;
+  widthCm: string;
+  depthCm: string;
+  woundBase:
+    | "Granulating"
+    | "Slough"
+    | "Necrotic / Eschar"
+    | "Exposed Tendon"
+    | "Exposed Bone"
+    | "";
+  probeToBone: "Not Done" | "Negative (-)" | "Positive (+)";
+  infectionSigns: string[];
+  wagnerGrade: "0" | "1" | "2" | "3" | "4" | "5" | "";
+  utGrade: "0" | "1" | "2" | "3" | "";
+  utStage: "A" | "B" | "C" | "D" | "";
+}
+
+export interface DiabeticFootModuleState {
+  enabled: boolean;
+  ulcers: DiabeticUlcerEntry[];
+  monofilament:
+    | "Intact"
+    | "Reduced"
+    | "Loss of Protective Sensation (LOPS)"
+    | "";
+  monofilamentNote: string;
+  vibration: "Normal" | "Diminished" | "Absent" | "";
+  vptVolts: string;
+  abi: string;
+  toePressureMmHg: string;
+  capillaryRefill: string;
+  charcotFlags: string[];
+}
+
+export interface TraumaModuleState {
+  enabled: boolean;
+  mechanism: string;
+  injuryDateTime: string;
+  softTissueType: "Closed" | "Open" | "";
+  tscherneGrade: "0" | "1" | "2" | "3" | "";
+  gustiloGrade: "I" | "II" | "IIIA" | "IIIB" | "IIIC" | "";
+  wrinkleSign: "Not Checked" | "Positive (+)" | "Negative (-)";
+  fractureBlisters: "None" | "Clear" | "Hemorrhagic";
+  tenseSwelling: boolean;
+  compartmentStatus:
+    | "Soft & Compressible"
+    | "Tense / Pain on Passive Stretch"
+    | "";
+  nvPreReduction: "Intact" | "Deficit" | "Not Assessed";
+  nvPostReduction: "Intact" | "Deficit" | "Not Applicable";
+  nvDetails: string;
+  immobilization:
+    | "None"
+    | "Below-Knee Slab"
+    | "U-Slab"
+    | "Jones Compression"
+    | "External Fixator"
+    | "CAM Boot";
+}
+
+export interface IfasSideScore {
+  answers: Record<number, number>; // question 1..17 -> 4..0
+}
+
+export interface ClinicalScoresModuleState {
+  enabled: boolean;
+  vas: BilateralValue<number | null>;
+  ifas: BilateralValue<IfasSideScore>;
+}
+
+export interface PathologyModulesState {
+  diabeticFoot: DiabeticFootModuleState;
+  trauma: TraumaModuleState;
+  scores: ClinicalScoresModuleState;
+}
+
+/* ---- Multi-Diagnosis ---- */
+export interface DiagnosisEntry {
+  id: string;
+  text: string;
+  side: Side;
   notes: string;
 }
 
-export interface ConsentState {
-  selectedConsentId: string;
+export interface DiagnosisState {
+  provisionalList: DiagnosisEntry[];
+  finalList: DiagnosisEntry[];
+  notes: string;
+}
+
+/* ---- Multi-Procedure Consent Packet ---- */
+export interface ConsentEntry {
+  id: string;
+  consentTemplateId: string;
+  procedureName: string;
+  side: Side;
+  language: ConsentLanguage;
   witnessName: string;
   patientRelation: string;
   customNotes: string;
@@ -157,8 +294,9 @@ export interface ConsentState {
 export interface ActiveCase {
   patient: PatientInfo;
   exam: FootAnkleExamState;
+  modules: PathologyModulesState;
   diagnosis: DiagnosisState;
-  consent: ConsentState;
+  consents: ConsentEntry[];
 }
 
 /* ---- Consent JSON & Parsed Output ---- */
@@ -200,6 +338,8 @@ export interface ConsentProcedure {
   fileName: string;
   procedureName: string;
   departmentHeader: string;
+  language: ConsentLanguage;
+  isFallbackEnglish?: boolean;
   bodySections: ParsedConsentSection[];
   signatureClauses: {
     patientConsentText: string;
@@ -214,6 +354,8 @@ export interface PatientCase {
   updatedAt: string;
   patient: PatientInfo;
   exam: FootAnkleExamState;
-  diagnosis: DiagnosisState;
-  consent: ConsentState;
+  modules?: PathologyModulesState;
+  diagnosis: DiagnosisState | Record<string, unknown>;
+  consents?: ConsentEntry[];
+  consent?: Record<string, unknown>;
 }
