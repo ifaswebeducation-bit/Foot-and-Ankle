@@ -1,55 +1,83 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { useAppStore } from "@/lib/store";
 import type { PatientCase } from "@/lib/types";
+import { createInitialExamState } from "@/data/footAnkleExamSchema";
 import { X, Trash2, Download, Upload, AlertTriangle } from "lucide-react";
 
 export default function SavedCasesDrawer() {
-  const { showSavedCases, setShowSavedCases, setDemographics, setExamData, setSelectedProcedure, setActiveCaseId, setSignature } = useAppStore();
-  const [cases, setCases] = useState<PatientCase[]>([]);
+  const {
+    showSavedCases,
+    setShowSavedCases,
+    loadCase,
+    setClinicProfile,
+  } = useAppStore();
+  const cases =
+    useLiveQuery(
+      () =>
+        showSavedCases
+          ? db.cases.orderBy("updatedAt").reverse().toArray()
+          : Promise.resolve([] as PatientCase[]),
+      [showSavedCases],
+      [],
+    ) ?? [];
   const [showSettings, setShowSettings] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
-  const loadCases = useCallback(async () => {
-    const all = await db.cases.orderBy("updatedAt").reverse().toArray();
-    setCases(all);
-  }, []);
-
-  useEffect(() => {
-    if (showSavedCases) loadCases();
-  }, [showSavedCases, loadCases]);
-
   const handleLoadCase = useCallback(
     (c: PatientCase) => {
-      setDemographics({
-        patientName: c.patientName,
-        age: c.age,
-        sex: c.sex,
-        uhid: c.uhid,
-        phone: c.phone,
-        side: c.side,
-        date: c.updatedAt.split("T")[0],
-      });
-      setExamData(c.examData || {});
-      setSelectedProcedure(c.consentProcedure || "");
-      setActiveCaseId(c.id ?? null);
-      if (c.signatures?.patient) setSignature("patient", c.signatures.patient);
-      if (c.signatures?.witness) setSignature("witness", c.signatures.witness);
-      if (c.signatures?.surgeon) setSignature("surgeon", c.signatures.surgeon);
+      if (c.patient && c.exam) {
+        loadCase(c.id ?? null, {
+          patient: c.patient,
+          exam: c.exam,
+          diagnosis: c.diagnosis || { provisional: "", final: "", notes: "" },
+          consent: c.consent || {
+            selectedConsentId: "",
+            witnessName: "",
+            patientRelation: "",
+            customNotes: "",
+            acknowledgments: {},
+            signatures: { patient: "", surgeon: "", witness: "" },
+            signedAt: { patient: "", surgeon: "", witness: "" },
+          },
+        });
+      } else {
+        // Fallback for any legacy v1 case records
+        const legacy = c as unknown as Record<string, unknown>;
+        loadCase(c.id ?? null, {
+          patient: {
+            name: (legacy.patientName as string) || "",
+            age: (legacy.age as string) || "",
+            sex: (legacy.sex as PatientCase["patient"]["sex"]) || "Male",
+            crNumber: (legacy.uhid as string) || "",
+            phone: (legacy.phone as string) || "",
+            side: (legacy.side as PatientCase["patient"]["side"]) || "Right",
+            date: c.updatedAt.split("T")[0],
+          },
+          exam: createInitialExamState(),
+          diagnosis: { provisional: "", final: "", notes: "" },
+          consent: {
+            selectedConsentId: (legacy.consentProcedure as string) || "",
+            witnessName: "",
+            patientRelation: "",
+            customNotes: "",
+            acknowledgments: {},
+            signatures: { patient: "", surgeon: "", witness: "" },
+            signedAt: { patient: "", surgeon: "", witness: "" },
+          },
+        });
+      }
       setShowSavedCases(false);
     },
-    [setDemographics, setExamData, setSelectedProcedure, setActiveCaseId, setSignature, setShowSavedCases],
+    [loadCase, setShowSavedCases],
   );
 
-  const handleDelete = useCallback(
-    async (id: number) => {
-      await db.cases.delete(id);
-      loadCases();
-    },
-    [loadCases],
-  );
+  const handleDelete = useCallback(async (id: number) => {
+    await db.cases.delete(id);
+  }, []);
 
   const handleExportAll = useCallback(async () => {
     const allCases = await db.cases.toArray();
@@ -76,10 +104,12 @@ export default function SavedCasesDrawer() {
           const data = JSON.parse(reader.result as string);
           if (data.clinicProfile) {
             const existing = await db.clinicProfile.toArray();
-            if (existing.length > 0) {
-              await db.clinicProfile.update(existing[0].id!, data.clinicProfile);
+            if (existing.length > 0 && existing[0].id !== undefined) {
+              await db.clinicProfile.update(existing[0].id, data.clinicProfile);
+              setClinicProfile({ ...data.clinicProfile, id: existing[0].id });
             } else {
-              await db.clinicProfile.add(data.clinicProfile);
+              const newId = await db.clinicProfile.add(data.clinicProfile);
+              setClinicProfile({ ...data.clinicProfile, id: newId as number });
             }
           }
           if (data.cases && Array.isArray(data.cases)) {
@@ -89,7 +119,6 @@ export default function SavedCasesDrawer() {
               await db.cases.add(rest);
             }
           }
-          loadCases();
           alert("Backup imported successfully!");
         } catch {
           alert("Invalid backup file.");
@@ -97,38 +126,38 @@ export default function SavedCasesDrawer() {
       };
       reader.readAsText(file);
     },
-    [loadCases],
+    [setClinicProfile],
   );
 
   const handleClearAll = useCallback(async () => {
     await db.cases.clear();
     await db.clinicProfile.clear();
+    setClinicProfile(null);
     setConfirmClear(false);
-    loadCases();
     alert("All local data cleared.");
-  }, [loadCases]);
+  }, [setClinicProfile]);
 
   if (!showSavedCases) return null;
 
   return (
     <div className="fixed inset-0 z-40 flex print:hidden">
-      {/* Backdrop */}
       <div
         className="flex-1 bg-black/30"
         onClick={() => setShowSavedCases(false)}
       />
-      {/* Drawer */}
       <div className="flex w-full max-w-md flex-col bg-white shadow-xl">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="text-lg font-semibold text-gray-900">Saved Cases</h2>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setShowSettings(!showSettings)}
               className="rounded-lg px-2 py-1 text-xs font-medium text-gray-500 hover:bg-gray-100"
             >
               Settings
             </button>
             <button
+              type="button"
               onClick={() => setShowSavedCases(false)}
               className="rounded-lg p-1 hover:bg-gray-100"
             >
@@ -137,10 +166,10 @@ export default function SavedCasesDrawer() {
           </div>
         </div>
 
-        {/* Settings Panel */}
         {showSettings && (
-          <div className="border-b bg-gray-50 p-4 space-y-2">
+          <div className="space-y-2 border-b bg-gray-50 p-4">
             <button
+              type="button"
               onClick={handleExportAll}
               className="flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium text-gray-700 hover:bg-white"
             >
@@ -159,6 +188,7 @@ export default function SavedCasesDrawer() {
             </label>
             {!confirmClear ? (
               <button
+                type="button"
                 onClick={() => setConfirmClear(true)}
                 className="flex w-full items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
               >
@@ -169,16 +199,19 @@ export default function SavedCasesDrawer() {
               <div className="rounded-lg border border-red-300 bg-red-50 p-3">
                 <div className="flex items-center gap-2 text-sm font-medium text-red-700">
                   <AlertTriangle className="h-4 w-4" />
-                  This will permanently delete all saved cases and your clinic profile.
+                  This will permanently delete all saved cases and your clinic
+                  profile.
                 </div>
                 <div className="mt-2 flex gap-2">
                   <button
+                    type="button"
                     onClick={handleClearAll}
                     className="rounded bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700"
                   >
                     Confirm Delete
                   </button>
                   <button
+                    type="button"
                     onClick={() => setConfirmClear(false)}
                     className="rounded bg-gray-200 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-300"
                   >
@@ -190,7 +223,6 @@ export default function SavedCasesDrawer() {
           </div>
         )}
 
-        {/* Cases List */}
         <div className="flex-1 overflow-y-auto">
           {cases.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-gray-400">
@@ -198,35 +230,46 @@ export default function SavedCasesDrawer() {
             </div>
           ) : (
             <div className="divide-y">
-              {cases.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between px-4 py-3 hover:bg-gray-50"
-                >
-                  <button
-                    onClick={() => handleLoadCase(c)}
-                    className="flex-1 text-left"
+              {cases.map((c) => {
+                const name = c.patient?.name || "Unnamed Patient";
+                const cr = c.patient?.crNumber || "";
+                const side = c.patient?.side || "";
+                const age = c.patient?.age || "";
+                const sex = c.patient?.sex || "";
+                const dx = c.diagnosis?.final || c.diagnosis?.provisional || "";
+                return (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between px-4 py-3 hover:bg-gray-50"
                   >
-                    <div className="text-sm font-medium text-gray-900">
-                      {c.patientName || "Unnamed Patient"}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {c.uhid && `UHID: ${c.uhid} · `}
-                      {c.side} · {c.age}{c.sex ? `/${c.sex[0]}` : ""}
-                      {c.consentProcedure && ` · ${c.consentProcedure}`}
-                    </div>
-                    <div className="text-[10px] text-gray-400">
-                      {new Date(c.updatedAt).toLocaleString()}
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => c.id !== undefined && handleDelete(c.id)}
-                    className="ml-2 rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-500"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+                    <button
+                      type="button"
+                      onClick={() => handleLoadCase(c)}
+                      className="flex-1 text-left"
+                    >
+                      <div className="text-sm font-medium text-gray-900">
+                        {name}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {cr && `CR: ${cr} · `}
+                        {side} · {age}
+                        {sex ? `/${sex[0]}` : ""}
+                        {dx && ` · ${dx}`}
+                      </div>
+                      <div className="text-[10px] text-gray-400">
+                        {new Date(c.updatedAt).toLocaleString()}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => c.id !== undefined && handleDelete(c.id)}
+                      className="ml-2 rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-500"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

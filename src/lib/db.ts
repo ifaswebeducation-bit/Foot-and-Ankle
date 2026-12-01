@@ -11,4 +11,9 @@ db.version(1).stores({
   cases: "++id, createdAt, updatedAt, patientName, uhid",
 });
 
+db.version(2).stores({
+  clinicProfile: "++id",
+  cases: "++id, createdAt, updatedAt",
+});
+
 export { db };

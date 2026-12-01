@@ -18,8 +18,10 @@ const emptyProfile: Omit<ClinicProfile, "id"> = {
 };
 
 export default function ClinicSetupModal() {
-  const { showClinicSetup, setShowClinicSetup } = useAppStore();
-  const [profile, setProfile] = useState<Omit<ClinicProfile, "id">>(emptyProfile);
+  const { showClinicSetup, setShowClinicSetup, setClinicProfile } =
+    useAppStore();
+  const [profile, setProfile] =
+    useState<Omit<ClinicProfile, "id">>(emptyProfile);
   const [isFirstLaunch, setIsFirstLaunch] = useState(false);
 
   useEffect(() => {
@@ -28,23 +30,27 @@ export default function ClinicSetupModal() {
         const { id: _, ...rest } = profiles[0];
         void _;
         setProfile(rest);
+        setClinicProfile(profiles[0]);
       } else {
         setIsFirstLaunch(true);
         setShowClinicSetup(true);
       }
     });
-  }, [setShowClinicSetup]);
+  }, [setShowClinicSetup, setClinicProfile]);
 
   const handleSave = useCallback(async () => {
     const existing = await db.clinicProfile.toArray();
-    if (existing.length > 0) {
-      await db.clinicProfile.update(existing[0].id!, profile);
+    let savedId: number;
+    if (existing.length > 0 && existing[0].id !== undefined) {
+      await db.clinicProfile.update(existing[0].id, profile);
+      savedId = existing[0].id;
     } else {
-      await db.clinicProfile.add(profile as ClinicProfile);
+      savedId = (await db.clinicProfile.add(profile as ClinicProfile)) as number;
     }
+    setClinicProfile({ ...profile, id: savedId });
     setShowClinicSetup(false);
     setIsFirstLaunch(false);
-  }, [profile, setShowClinicSetup]);
+  }, [profile, setShowClinicSetup, setClinicProfile]);
 
   const handleSkip = useCallback(() => {
     setShowClinicSetup(false);
@@ -57,7 +63,6 @@ export default function ClinicSetupModal() {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        // Compress by drawing to canvas
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement("canvas");
@@ -80,18 +85,20 @@ export default function ClinicSetupModal() {
   if (!showClinicSetup) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
-        {/* Header */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b px-6 py-4">
           <div className="flex items-center gap-2">
             <Building2 className="h-5 w-5 text-blue-600" />
             <h2 className="text-lg font-semibold text-gray-900">
-              {isFirstLaunch ? "Welcome — Set Up Your Clinic" : "Edit Clinic Profile"}
+              {isFirstLaunch
+                ? "Welcome — Set Up Your Clinic"
+                : "Edit Clinic Profile"}
             </h2>
           </div>
           {!isFirstLaunch && (
             <button
+              type="button"
               onClick={() => setShowClinicSetup(false)}
               className="rounded-lg p-1 hover:bg-gray-100"
             >
@@ -100,16 +107,14 @@ export default function ClinicSetupModal() {
           )}
         </div>
 
-        {/* Form */}
         <div className="space-y-4 px-6 py-4">
           {isFirstLaunch && (
             <p className="text-sm text-gray-600">
-              Enter your clinic details to stamp on printed reports. All data stays
-              on your device.
+              Enter your clinic details to auto-fill consents and stamp printed
+              reports. All data stays on your device.
             </p>
           )}
 
-          {/* Logo */}
           <div>
             <label className="mb-1 block text-xs font-medium text-gray-700">
               Clinic Logo (optional)
@@ -137,6 +142,7 @@ export default function ClinicSetupModal() {
               </label>
               {profile.logoBase64 && (
                 <button
+                  type="button"
                   onClick={() => setProfile((p) => ({ ...p, logoBase64: "" }))}
                   className="text-xs text-red-500 hover:text-red-700"
                 >
@@ -148,16 +154,16 @@ export default function ClinicSetupModal() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
-              label="Doctor Name"
+              label="Doctor Name (without Dr.)"
               value={profile.doctorName}
               onChange={(v) => setProfile((p) => ({ ...p, doctorName: v }))}
-              placeholder="Dr. John Doe"
+              placeholder="Inderjeet Singh"
             />
             <Field
               label="Qualifications"
               value={profile.qualifications}
               onChange={(v) => setProfile((p) => ({ ...p, qualifications: v }))}
-              placeholder="MS Ortho, MCh"
+              placeholder="MS Ortho, FNB Foot & Ankle"
             />
             <Field
               label="Registration No."
@@ -194,10 +200,10 @@ export default function ClinicSetupModal() {
           </div>
         </div>
 
-        {/* Actions */}
         <div className="flex items-center justify-end gap-3 border-t px-6 py-4">
           {isFirstLaunch && (
             <button
+              type="button"
               onClick={handleSkip}
               className="rounded-lg px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700"
             >
@@ -205,6 +211,7 @@ export default function ClinicSetupModal() {
             </button>
           )}
           <button
+            type="button"
             onClick={handleSave}
             className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700"
           >

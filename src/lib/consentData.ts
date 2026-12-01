@@ -1,8 +1,6 @@
 import type { ConsentRawFile, ConsentProcedure } from "./types";
 import { parseConsentJson } from "./consentParser";
 
-// Import all consent JSON files
-// We'll use dynamic import at build time via a manifest approach
 import ankleArthroscopy from "@/data/consents/Ankle arthroscopy.json";
 import halluxValgus from "@/data/consents/Hallux valgus_varus.json";
 import achillesRepair from "@/data/consents/Achilles tendon repair.json";
@@ -51,20 +49,38 @@ const consentFiles: { file: ConsentRawFile; name: string }[] = [
   { file: gastrocnemius as ConsentRawFile, name: "Gastrocnemius Recession.json" },
   { file: ilizarov as ConsentRawFile, name: "Ilizarov deformity correction.json" },
   { file: lisfranc as ConsentRawFile, name: "Lisfranc fusion.json" },
-  { file: morton as ConsentRawFile, name: "Morton's Neuroma Excision.json" },
-  { file: oats as ConsentRawFile, name: "OATS_Cartilage Procedure.json" },
+  { file: morton as ConsentRawFile, name: "Mortons Neuroma Excision.json" },
+  {
+    file: oats as ConsentRawFile,
+    name: "OATS_Cartilage Procedure for Osteochondral Defects.json",
+  },
   { file: orifCalcaneus as ConsentRawFile, name: "ORIF Calcaneus Fracture.json" },
-  { file: orifMalleolar as ConsentRawFile, name: "ORIF Malleolar_Chaput Fracture.json" },
-  { file: orifMetatarsal as ConsentRawFile, name: "ORIF Metatarsal_Phalangeal Fractures.json" },
+  {
+    file: orifMalleolar as ConsentRawFile,
+    name: "ORIF Malleolar_Chaput Fracture.json",
+  },
+  {
+    file: orifMetatarsal as ConsentRawFile,
+    name: "ORIF Metatarsal_Phalangeal Fractures.json",
+  },
   { file: orifMidfoot as ConsentRawFile, name: "ORIF Midfoot Injury.json" },
   { file: orifPilon as ConsentRawFile, name: "ORIF Pilon Fracture.json" },
   { file: orifTalus as ConsentRawFile, name: "ORIF Talus Fracture.json" },
-  { file: peroneal as ConsentRawFile, name: "Peroneal Tendon Dislocation.json" },
+  {
+    file: peroneal as ConsentRawFile,
+    name: "Peroneal Tendon Dislocation.json",
+  },
   { file: plantarFascia as ConsentRawFile, name: "Plantar Fascia Release.json" },
-  { file: softTissue as ConsentRawFile, name: "Soft Tissue Procedures.json" },
+  {
+    file: softTissue as ConsentRawFile,
+    name: "Soft Tissue Procedures_Skin Grafts_Flaps.json",
+  },
   { file: subtalarFusion as ConsentRawFile, name: "Subtalar fusion.json" },
   { file: talusMalunion as ConsentRawFile, name: "Talus malunion.json" },
-  { file: tendonTransfer as ConsentRawFile, name: "Tendon Transfer Surgery.json" },
+  {
+    file: tendonTransfer as ConsentRawFile,
+    name: "Tendon Transfer Surgery.json",
+  },
   { file: tripleArthrodesis as ConsentRawFile, name: "Triple arthrodesis.json" },
   { file: ttcFusion as ConsentRawFile, name: "TTC Fusion.json" },
 ];
@@ -78,10 +94,9 @@ export function getAllConsents(): ConsentProcedure[] {
   return _cached;
 }
 
-export function getConsentByName(procedureName: string): ConsentProcedure | undefined {
-  return getAllConsents().find((c) => c.procedureName === procedureName);
-}
-
-export function getProcedureNames(): string[] {
-  return getAllConsents().map((c) => c.procedureName);
+export function getConsentByIdOrName(idOrName: string): ConsentProcedure | undefined {
+  if (!idOrName) return undefined;
+  return getAllConsents().find(
+    (c) => c.id === idOrName || c.procedureName === idOrName,
+  );
 }

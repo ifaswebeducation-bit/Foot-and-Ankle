@@ -2,9 +2,8 @@
 /*  Shared TypeScript types for the Foot & Ankle Clinical App         */
 /* ------------------------------------------------------------------ */
 
-/* ---- Clinic Profile ---- */
 export interface ClinicProfile {
-  id: number;
+  id?: number;
   doctorName: string;
   qualifications: string;
   registrationNo: string;
@@ -15,92 +14,197 @@ export interface ClinicProfile {
   logoBase64: string;
 }
 
-/* ---- Patient Demographics ---- */
 export type Side = "Left" | "Right" | "Bilateral";
-export type Sex = "Male" | "Female" | "Other";
+export type Sex = "Male" | "Female" | "Other" | "";
 
-export interface PatientDemographics {
-  patientName: string;
+export interface PatientInfo {
+  name: string;
   age: string;
   sex: Sex;
-  uhid: string;
+  crNumber: string;
   phone: string;
   side: Side;
   date: string;
 }
 
-/* ---- Exam Data ---- */
-export interface ExamChunk {
-  heading: string;
-  text: string;
-  tokens: number;
+/* ---- Structured Foot & Ankle Exam State ---- */
+export type PulseGrade = "Normal" | "Diminished" | "Absent";
+export type SensoryGrade = "Intact" | "Diminished" | "Absent";
+export type MotorPower = 0 | 1 | 2 | 3 | 4 | 5;
+export type SpecialTestResult = "Not Done" | "-" | "+";
+
+export interface BilateralValue<T> {
+  left: T;
+  right: T;
 }
 
-export interface ExamRawFile {
-  source: string;
-  format: string;
-  tokens: number;
-  chunks: ExamChunk[];
+export interface SpecialTestEntry {
+  left: SpecialTestResult;
+  right: SpecialTestResult;
+  note: string;
 }
 
-export interface ExamTreeNode {
-  id: string;
-  label: string;
-  children: ExamTreeNode[];
-  items: ExamFieldItem[];
+export interface FootAnkleExamState {
+  /* 1. Footwear & Gait */
+  footwearModifications: string[];
+  wearPatterns: string[];
+  walkingAids: string[];
+  orthotics: string[];
+  gaitPattern: string;
+  gaitNote: string;
+  footProgressionAngle: string;
+  heelStrikeRocker: string;
+  stanceArches: string;
+  liftOff: string[];
+  weightBearingBorder: string;
+
+  /* 2. Standing Inspection */
+  // General
+  asisPatellaMmLevel: "Level" | "Asymmetric";
+  asisPatellaMmNote: string;
+  localFindings: string[];
+  mckenzieSign: "-" | "+";
+  attitudeOfLimb: string;
+  exostosis: "Absent" | "Present";
+  exostosisSite: string;
+  // From Front
+  mmLmRelation: "Normal" | "Altered";
+  mmLmNote: string;
+  forefootHindfootAlignment: "Neutral" | "Adduction" | "Abduction";
+  rayToeDeformities: string[];
+  // From Side
+  longitudinalArchesSide: "Normal" | "Exaggerated" | "Flattened";
+  sagittalPlaneDeformities: string;
+  halluxValgusBunion: "Absent" | "Present";
+  // From Back
+  heelAlignmentBack: "Neutral" | "Varus" | "Valgus";
+  heelRiseTest: "Normal / Inverts" | "Weak / Fails to Invert" | "Unable";
+  colemanBlockTest: "Not Done" | "Flexible (Corrects)" | "Rigid (Persists)";
+  tooManyToesSignBack: "-" | "+";
+  // From Below (Plantar)
+  callosities: "Absent" | "Present";
+  callositiesSite: string;
+  trophicUlcers: "Absent" | "Present";
+  trophicUlcersSite: string;
+  webSpaceFungal: "Absent" | "Present";
+
+  /* 3. Palpation & Vascular */
+  localTempRise: "Absent" | "Present";
+  tendernessLandmarks: string[];
+  tendernessNote: string;
+  nodulesSwelling: "Absent" | "Present";
+  nodulesNote: string;
+  pulses: {
+    ata: BilateralValue<PulseGrade>;
+    pta: BilateralValue<PulseGrade>;
+    dpa: BilateralValue<PulseGrade>;
+  };
+  pulsesComparable: boolean;
+
+  /* 4. Deformity */
+  equinusAngle: string;
+  silfverskioldTest:
+    | "Negative"
+    | "Isolated Gastrocnemius Tightness"
+    | "Combined Gastroc-Soleus Tightness";
+  heelStanding: "Neutral" | "Varus" | "Valgus";
+  heelProne: "Neutral" | "Varus" | "Valgus";
+  archDeformity: "Neutral" | "Cavus" | "Planus";
+
+  /* 5. Movements (ROM) */
+  rom: Record<string, BilateralValue<string>>;
+
+  /* 6. Neurology */
+  sensory: {
+    l4: BilateralValue<SensoryGrade>;
+    l5: BilateralValue<SensoryGrade>;
+    s1: BilateralValue<SensoryGrade>;
+  };
+  motor: {
+    l4: BilateralValue<MotorPower>;
+    l5: BilateralValue<MotorPower>;
+    s1: BilateralValue<MotorPower>;
+  };
+
+  /* 7. Special Tests */
+  specialTests: Record<string, SpecialTestEntry>;
 }
 
-export interface ExamFieldItem {
-  id: string;
-  label: string;
-  hint: string;
-  normalRange?: string;
+export interface DiagnosisState {
+  provisional: string;
+  final: string;
+  notes: string;
 }
 
-export type ExamData = Record<string, string>;
+export interface ConsentState {
+  selectedConsentId: string;
+  witnessName: string;
+  patientRelation: string;
+  customNotes: string;
+  acknowledgments: Record<string, boolean>;
+  signatures: {
+    patient: string;
+    surgeon: string;
+    witness: string;
+  };
+  signedAt: {
+    patient: string;
+    surgeon: string;
+    witness: string;
+  };
+}
 
-/* ---- Consent Data ---- */
+export interface ActiveCase {
+  patient: PatientInfo;
+  exam: FootAnkleExamState;
+  diagnosis: DiagnosisState;
+  consent: ConsentState;
+}
+
+/* ---- Consent JSON & Parsed Output ---- */
 export interface ConsentRawFile {
   source: string;
   format: string;
   tokens: number;
-  chunks: ConsentChunk[];
+  chunks: { heading: string; text: string; tokens: number }[];
 }
 
-export interface ConsentChunk {
-  heading: string;
-  text: string;
-  tokens: number;
+export interface ConsentBlock {
+  type: "paragraph" | "bullet-list" | "heading";
+  text?: string;
+  items?: string[];
 }
 
-export interface ConsentSection {
-  type: string;
+export interface ParsedConsentSection {
+  id: string;
   title: string;
-  content: string;
-  bullets: string[];
+  category:
+    | "header"
+    | "patient-info"
+    | "introduction"
+    | "purpose"
+    | "benefits"
+    | "risks"
+    | "anesthetic-risks"
+    | "alternatives"
+    | "additional"
+    | "imaging"
+    | "images-use"
+    | "understanding"
+    | "general";
+  blocks: ConsentBlock[];
 }
 
 export interface ConsentProcedure {
+  id: string;
   fileName: string;
   procedureName: string;
-  sections: ConsentSection[];
-  rawText: string;
-}
-
-export type ConsentAcknowledgments = Record<string, boolean>;
-
-/* ---- Signatures ---- */
-export interface SignatureData {
-  dataUrl: string;
-  name: string;
-  relationship?: string;
-  timestamp: string;
-}
-
-export interface Signatures {
-  patient?: SignatureData;
-  witness?: SignatureData;
-  surgeon?: SignatureData;
+  departmentHeader: string;
+  bodySections: ParsedConsentSection[];
+  signatureClauses: {
+    patientConsentText: string;
+    surgeonDeclarationText: string;
+  };
 }
 
 /* ---- Patient Case (IndexedDB record) ---- */
@@ -108,14 +212,8 @@ export interface PatientCase {
   id?: number;
   createdAt: string;
   updatedAt: string;
-  patientName: string;
-  age: string;
-  sex: Sex;
-  uhid: string;
-  phone: string;
-  side: Side;
-  examData: ExamData;
-  consentProcedure: string;
-  consentAcknowledgments: ConsentAcknowledgments;
-  signatures: Signatures;
+  patient: PatientInfo;
+  exam: FootAnkleExamState;
+  diagnosis: DiagnosisState;
+  consent: ConsentState;
 }

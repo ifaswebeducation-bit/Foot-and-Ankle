@@ -1,108 +1,186 @@
-import type { ConsentRawFile, ConsentSection, ConsentProcedure } from "./types";
+import type {
+  ClinicProfile,
+  ConsentProcedure,
+  ConsentRawFile,
+  ConsentState,
+  ParsedConsentSection,
+  PatientInfo,
+} from "./types";
 
 /**
- * Parse a consent JSON file into structured sections.
- * All consent files share the same structure:
- *   - chunks[].heading is always "General"
- *   - chunks[].text contains the full consent document as markdown-ish text
- *
- * We identify sections by bold headings (__Title__) and structure bullets.
+ * Unescape docx-to-markdown artifacts:
+ * \. -> .  \( -> (  \) -> )  \- -> -  \_ -> _
+ */
+export function unescapeConsentText(text: string): string {
+  return text
+    .replace(/\\\./g, ".")
+    .replace(/\\\(/g, "(")
+    .replace(/\\\)/g, ")")
+    .replace(/\\-/g, "-")
+    .replace(/\\_/g, "_");
+}
+
+/**
+ * Parse a consent JSON file into structured body sections and signature clauses,
+ * preserving every legal clause 100% verbatim.
  */
 export function parseConsentJson(
   raw: ConsentRawFile,
   fileName: string,
 ): ConsentProcedure {
-  // Merge all chunk texts
-  const fullText = raw.chunks.map((c) => c.text).join("\n\n");
+  const stitched = raw.chunks.map((c) => c.text).join("\n\n");
+  const unescaped = unescapeConsentText(stitched);
 
-  // Clean the text: remove excessive escaping from the JSON
-  const cleaned = fullText
-    .replace(/\\\\\./g, ".")
-    .replace(/\\\\\(/g, "(")
-    .replace(/\\\\\)/g, ")")
-    .replace(/\\\\-/g, "-")
-    .replace(/\\\\_/g, "_")
-    .replace(/\\\\/g, "");
+  // Extract procedure name from first __...Consent Form__ heading or fallback to fileName
+  const firstLineMatch = unescaped.match(/__([^_\n]+Consent Form)__/i);
+  let procedureName = firstLineMatch
+    ? firstLineMatch[1].replace(/\s*Consent Form\s*/i, "").trim()
+    : fileName.replace(".json", "").replace(/_/g, " ").trim();
 
-  // Extract the procedure name from the first bold title
-  const titleMatch = cleaned.match(/__([^_]+(?:Surgery|Procedure|Repair|Fusion|Arthroscopy|Arthroplasty|Reconstruction|Correction|Recession|Excision|Osteotomy|Release|Transfer|Dislocation|Lengthening|Fracture|Injury|Defects|Grafts|Flaps|Arthrodesis)[^_]*)__/i);
-  let procedureName = titleMatch
-    ? titleMatch[1].trim()
-    : fileName.replace(".json", "").replace(/_/g, " ");
+  // Handle known source typo in Calcaneum malunion.json if present in title
+  if (/calaneus/i.test(procedureName)) {
+    procedureName = procedureName.replace(/calaneus/gi, "Calcaneum");
+  }
 
-  // If we got a "Consent Form" suffix, clean it
-  procedureName = procedureName.replace(/\s*Consent Form\s*/i, "").trim();
+  // Extract department header if present
+  const deptMatch = unescaped.match(/__(Foot & Ankle Unit[^_\n]*)__/i);
+  const departmentHeader = deptMatch
+    ? deptMatch[1].trim()
+    : "Foot & Ankle Unit, Department of Orthopedics";
 
-  // Parse sections
-  const sections = parseSections(cleaned);
+  // Separate body from trailing signature block (__Patient Consent:__ ...)
+  const sigSplitIdx = unescaped.search(/__\s*Patient Consent\s*:?\s*__/i);
+  const bodyRaw =
+    sigSplitIdx !== -1 ? unescaped.slice(0, sigSplitIdx) : unescaped;
+  const sigRaw = sigSplitIdx !== -1 ? unescaped.slice(sigSplitIdx) : "";
+
+  const signatureClauses = extractSignatureClauses(sigRaw, procedureName);
+  const bodySections = parseBodySections(bodyRaw);
+
+  const id = fileName
+    .replace(".json", "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
 
   return {
+    id,
     fileName,
     procedureName,
-    sections,
-    rawText: cleaned,
+    departmentHeader,
+    bodySections,
+    signatureClauses,
   };
 }
 
-function parseSections(text: string): ConsentSection[] {
-  const sections: ConsentSection[] = [];
+function extractSignatureClauses(sigRaw: string, procedureName: string) {
+  let patientConsentText = `I consent to undergo the proposed ${procedureName} procedure.`;
+  let surgeonDeclarationText =
+    "I have discussed the contents of this form with the patient, and I have addressed all of the patient’s concerns and expectations.";
 
-  // Split by bold section headings
-  const sectionRegex = /__([^_]+)__\s*:?\s*/g;
-  const matches: { title: string; start: number; end: number }[] = [];
-  let m: RegExpExecArray | null;
+  if (!sigRaw) return { patientConsentText, surgeonDeclarationText };
 
-  while ((m = sectionRegex.exec(text)) !== null) {
-    const title = m[1].trim();
-    // Skip inline bold items within bullet lists (they start with bullet markers)
-    if (matches.length > 0) {
-      matches[matches.length - 1].end = m.index;
-    }
-    matches.push({ title, start: m.index + m[0].length, end: text.length });
+  const pcMatch = sigRaw.match(
+    /__\s*Patient Consent\s*:?\s*__\s*\n+([^\n•]+)/i,
+  );
+  if (pcMatch?.[1]?.trim()) {
+    patientConsentText = pcMatch[1].replace(/__/g, "").trim();
   }
 
-  for (const match of matches) {
-    const content = text.slice(match.start, match.end).trim();
-    const type = classifySection(match.title);
+  const sdMatch = sigRaw.match(
+    /__\s*Surgeon Declaration\s*:?\s*__\s*\n+([^\n•]+)/i,
+  );
+  if (sdMatch?.[1]?.trim()) {
+    surgeonDeclarationText = sdMatch[1].replace(/__/g, "").trim();
+  }
 
-    // Extract bullets
-    const bullets: string[] = [];
-    const bulletRegex = /•\s*([\s\S]*?)(?=(?:•|\n\n|$))/g;
-    let bm: RegExpExecArray | null;
-    while ((bm = bulletRegex.exec(content)) !== null) {
-      const bullet = bm[1]
-        .replace(/__([^_]+)__/g, "$1")
-        .replace(/\n/g, " ")
-        .trim();
-      if (bullet) bullets.push(bullet);
-    }
+  return { patientConsentText, surgeonDeclarationText };
+}
 
-    // Get non-bullet content
-    const plainContent = content
-      .replace(/•\s*[\s\S]*?(?=(?:•|\n\n|$))/g, "")
-      .replace(/__([^_]+)__/g, "$1")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
+function parseBodySections(bodyRaw: string): ParsedConsentSection[] {
+  const lines = bodyRaw.split(/\r?\n/);
+  const sections: ParsedConsentSection[] = [];
+  let current: ParsedConsentSection | null = null;
+  let currentBullets: string[] = [];
 
-    if (type !== "skip") {
-      sections.push({
-        type,
-        title: match.title,
-        content: plainContent,
-        bullets,
+  const flushBullets = () => {
+    if (current && currentBullets.length > 0) {
+      current.blocks.push({
+        type: "bullet-list",
+        items: [...currentBullets],
       });
+      currentBullets = [];
     }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushBullets();
+      continue;
+    }
+
+    // Check if standalone bold heading line: __Some Heading:__ (and not a bullet)
+    const headingMatch = line.match(/^__([^_]+?)__\s*:?\s*$/);
+    if (headingMatch) {
+      const title = headingMatch[1].replace(/:$/, "").trim();
+      const lower = title.toLowerCase();
+
+      // Skip top-level form title and department header (rendered in our clean header)
+      if (
+        lower.includes("consent form") ||
+        lower.includes("foot & ankle unit")
+      ) {
+        continue;
+      }
+
+      flushBullets();
+      current = {
+        id: `sec-${sections.length}`,
+        title,
+        category: classifySection(title),
+        blocks: [],
+      };
+      sections.push(current);
+      continue;
+    }
+
+    // Ensure a section exists if text appears before first heading
+    if (!current) {
+      current = {
+        id: `sec-${sections.length}`,
+        title: "Overview",
+        category: "general",
+        blocks: [],
+      };
+      sections.push(current);
+    }
+
+    // Bullet line
+    if (line.startsWith("•")) {
+      const bulletText = line.replace(/^•\s*/, "").trim();
+      if (bulletText) {
+        currentBullets.push(bulletText);
+      }
+      continue;
+    }
+
+    // Regular paragraph
+    flushBullets();
+    current.blocks.push({
+      type: "paragraph",
+      text: line,
+    });
   }
 
+  flushBullets();
   return sections;
 }
 
-function classifySection(title: string): string {
+function classifySection(title: string): ParsedConsentSection["category"] {
   const lower = title.toLowerCase();
-  if (lower.includes("consent form") || lower.includes("foot & ankle unit"))
-    return "skip";
   if (lower.includes("patient information")) return "patient-info";
-  if (lower === "purpose" || lower.includes("purpose")) return "purpose";
+  if (lower.includes("introduction")) return "introduction";
+  if (lower.includes("purpose")) return "purpose";
   if (lower.includes("potential benefits")) return "benefits";
   if (lower.includes("potential risks")) return "risks";
   if (lower.includes("anesthetic risks")) return "anesthetic-risks";
@@ -111,42 +189,42 @@ function classifySection(title: string): string {
   if (lower.includes("imaging consent")) return "imaging";
   if (lower.includes("use of images")) return "images-use";
   if (lower.includes("understanding and consent")) return "understanding";
-  if (lower.includes("patient consent")) return "patient-consent";
-  if (lower.includes("surgeon declaration")) return "surgeon-declaration";
-  if (lower.includes("witness")) return "witness";
-  if (lower.includes("patient name") || lower.includes("age/sex") || lower.includes("cr number")) return "skip";
   return "general";
 }
 
+export interface AutoFillContext {
+  patient: PatientInfo;
+  clinicProfile: ClinicProfile | null;
+  consent: ConsentState;
+}
+
 /**
- * Interpolate patient details into consent text
+ * Live blank auto-fill: replaces underscore placeholders with activeCase + clinicProfile values.
  */
-export function interpolateConsent(
+export function interpolateConsentText(
   text: string,
-  vars: Record<string, string>,
+  ctx: AutoFillContext,
 ): string {
-  let result = text;
-  // Replace blank placeholders with actual values
-  result = result.replace(
-    /Dr\.\s*_{10,}/g,
-    `Dr. ${vars.doctorName || "___________"}`,
-  );
-  // Replace generic blank lines after labels
-  for (const [key, value] of Object.entries(vars)) {
-    if (value) {
-      const patterns: Record<string, RegExp> = {
-        patientName: /Patient Name:\s*_{5,}/g,
-        ageSex: /Age\/Sex:\s*_{5,}/g,
-        crNumber: /CR Number:\s*_{5,}/g,
-        date: /Date:\s*_{5,}/g,
-        surgeonName: /Surgeon's Name:\s*_{5,}/g,
-        witnessName: /Witness Name:\s*_{5,}/g,
-      };
-      if (patterns[key]) {
-        const label = key === "ageSex" ? "Age/Sex" : key === "crNumber" ? "CR Number" : key === "surgeonName" ? "Surgeon's Name" : key === "witnessName" ? "Witness Name" : key === "patientName" ? "Patient Name" : key === "date" ? "Date" : key;
-        result = result.replace(patterns[key], `${label}: ${value}`);
-      }
-    }
-  }
-  return result;
+  const { patient, clinicProfile, consent } = ctx;
+  const blank = "________________";
+
+  const ageSexValue =
+    patient.age || patient.sex
+      ? `${patient.age || "—"} / ${patient.sex || "—"}`
+      : blank;
+
+  const doctorName = clinicProfile?.doctorName?.trim() || blank;
+  const patientName = patient.name?.trim() || blank;
+  const crNumber = patient.crNumber?.trim() || blank;
+  const witnessName = consent.witnessName?.trim() || blank;
+  const dateStr = patient.date?.trim() || blank;
+
+  return text
+    .replace(/(__?Patient Name:__?\s*)_{3,}/gi, `$1${patientName}`)
+    .replace(/(__?Age\/Sex:__?\s*)_{3,}/gi, `$1${ageSexValue}`)
+    .replace(/(__?CR Number:__?\s*)_{3,}/gi, `$1${crNumber}`)
+    .replace(/(Dr\.\s*)_{3,}/gi, `$1${doctorName}`)
+    .replace(/(__?Surgeon[’']s Name:__?\s*)_{3,}/gi, `$1${doctorName}`)
+    .replace(/(__?Witness Name:__?\s*)_{3,}/gi, `$1${witnessName}`)
+    .replace(/(__?Date:__?\s*)_{3,}/gi, `$1${dateStr}`);
 }

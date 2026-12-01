@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { useAppStore } from "@/lib/store";
 import { db } from "@/lib/db";
 import type { PatientCase } from "@/lib/types";
@@ -27,33 +27,27 @@ export default function AppShell() {
     setActiveTab,
     setShowClinicSetup,
     setShowSavedCases,
-    demographics,
-    examData,
-    selectedProcedure,
-    consentAcknowledgments,
-    signatures,
+    activeCase,
     activeCaseId,
     setActiveCaseId,
   } = useAppStore();
 
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const [savedFeedback, setSavedFeedback] = useState(false);
 
   const handleSave = useCallback(async () => {
     const now = new Date().toISOString();
     const caseData: Omit<PatientCase, "id"> = {
       createdAt: now,
       updatedAt: now,
-      patientName: demographics.patientName,
-      age: demographics.age,
-      sex: demographics.sex,
-      uhid: demographics.uhid,
-      phone: demographics.phone,
-      side: demographics.side,
-      examData,
-      consentProcedure: selectedProcedure,
-      consentAcknowledgments,
-      signatures,
+      patient: activeCase.patient,
+      exam: activeCase.exam,
+      diagnosis: activeCase.diagnosis,
+      consent: activeCase.consent,
     };
 
     if (activeCaseId) {
@@ -62,23 +56,10 @@ export default function AppShell() {
       const id = await db.cases.add(caseData as PatientCase);
       setActiveCaseId(id as number);
     }
-    // Brief visual feedback
-    const btn = document.getElementById("save-btn");
-    if (btn) {
-      btn.textContent = "✓ Saved";
-      setTimeout(() => {
-        btn.textContent = "Save";
-      }, 1500);
-    }
-  }, [
-    demographics,
-    examData,
-    selectedProcedure,
-    consentAcknowledgments,
-    signatures,
-    activeCaseId,
-    setActiveCaseId,
-  ]);
+
+    setSavedFeedback(true);
+    setTimeout(() => setSavedFeedback(false), 1500);
+  }, [activeCase, activeCaseId, setActiveCaseId]);
 
   const handlePrint = useCallback(() => {
     window.print();
@@ -87,7 +68,7 @@ export default function AppShell() {
   if (!mounted) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <div className="text-gray-400 text-sm">Loading...</div>
+        <div className="text-sm text-gray-400">Loading...</div>
       </div>
     );
   }
@@ -100,7 +81,7 @@ export default function AppShell() {
           <div className="flex items-center gap-2">
             <Stethoscope className="h-6 w-6 text-blue-600" />
             <div>
-              <h1 className="text-sm font-bold text-gray-900 leading-tight">
+              <h1 className="text-sm font-bold leading-tight text-gray-900">
                 Foot & Ankle Clinic
               </h1>
               <p className="text-[10px] text-gray-500">
@@ -111,6 +92,7 @@ export default function AppShell() {
 
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={() => setShowClinicSetup(true)}
               className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100"
             >
@@ -118,6 +100,7 @@ export default function AppShell() {
               <span className="hidden sm:inline">Clinic Setup</span>
             </button>
             <button
+              type="button"
               onClick={() => setShowSavedCases(true)}
               className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100"
             >
@@ -125,14 +108,15 @@ export default function AppShell() {
               <span className="hidden sm:inline">Cases</span>
             </button>
             <button
-              id="save-btn"
+              type="button"
               onClick={handleSave}
               className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
             >
               <Save className="h-4 w-4" />
-              Save
+              {savedFeedback ? "✓ Saved" : "Save"}
             </button>
             <button
+              type="button"
               onClick={handlePrint}
               className="flex items-center gap-1 rounded-lg bg-gray-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-900"
             >
@@ -150,6 +134,7 @@ export default function AppShell() {
       <div className="border-b bg-white print:hidden">
         <div className="mx-auto flex max-w-7xl px-3">
           <button
+            type="button"
             onClick={() => setActiveTab("exam")}
             className={`flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === "exam"
@@ -161,6 +146,7 @@ export default function AppShell() {
             Examination
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("consent")}
             className={`flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === "consent"
@@ -175,11 +161,23 @@ export default function AppShell() {
       </div>
 
       {/* Main Content */}
-      <main className="flex flex-1 flex-col overflow-hidden">
-        <div className={activeTab === "exam" ? "flex flex-1 flex-col overflow-hidden" : "hidden"}>
+      <main className="flex flex-1 flex-col overflow-hidden print:hidden">
+        <div
+          className={
+            activeTab === "exam"
+              ? "flex flex-1 flex-col overflow-hidden"
+              : "hidden"
+          }
+        >
           <ExamModule />
         </div>
-        <div className={activeTab === "consent" ? "flex flex-1 flex-col overflow-hidden" : "hidden"}>
+        <div
+          className={
+            activeTab === "consent"
+              ? "flex flex-1 flex-col overflow-hidden"
+              : "hidden"
+          }
+        >
           <ConsentModule />
         </div>
       </main>

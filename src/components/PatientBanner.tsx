@@ -4,7 +4,8 @@ import { useAppStore } from "@/lib/store";
 import type { Side, Sex } from "@/lib/types";
 
 export default function PatientBanner() {
-  const { demographics, setDemographics, resetAll } = useAppStore();
+  const { activeCase, setPatient, resetAll } = useAppStore();
+  const { patient } = activeCase;
 
   return (
     <div className="sticky top-0 z-30 border-b bg-white print:hidden">
@@ -12,15 +13,15 @@ export default function PatientBanner() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
           <BannerField
             label="Patient Name"
-            value={demographics.patientName}
-            onChange={(v) => setDemographics({ patientName: v })}
+            value={patient.name}
+            onChange={(v) => setPatient({ name: v })}
             className="col-span-2 sm:col-span-2"
             placeholder="Full name"
           />
           <BannerField
             label="Age"
-            value={demographics.age}
-            onChange={(v) => setDemographics({ age: v })}
+            value={patient.age}
+            onChange={(v) => setPatient({ age: v })}
             placeholder="e.g. 45"
             className="col-span-1"
           />
@@ -29,25 +30,26 @@ export default function PatientBanner() {
               Sex
             </label>
             <select
-              value={demographics.sex}
-              onChange={(e) => setDemographics({ sex: e.target.value as Sex })}
+              value={patient.sex}
+              onChange={(e) => setPatient({ sex: e.target.value as Sex })}
               className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
             >
+              <option value="">Select</option>
               <option value="Male">Male</option>
               <option value="Female">Female</option>
               <option value="Other">Other</option>
             </select>
           </div>
           <BannerField
-            label="UHID/OPD No."
-            value={demographics.uhid}
-            onChange={(v) => setDemographics({ uhid: v })}
-            placeholder="UHID"
+            label="CR Number"
+            value={patient.crNumber}
+            onChange={(v) => setPatient({ crNumber: v })}
+            placeholder="CR / UHID"
           />
           <BannerField
             label="Phone"
-            value={demographics.phone}
-            onChange={(v) => setDemographics({ phone: v })}
+            value={patient.phone}
+            onChange={(v) => setPatient({ phone: v })}
             placeholder="+91..."
           />
           <div>
@@ -55,9 +57,9 @@ export default function PatientBanner() {
               Side
             </label>
             <select
-              value={demographics.side}
-              onChange={(e) => setDemographics({ side: e.target.value as Side })}
-              className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+              value={patient.side}
+              onChange={(e) => setPatient({ side: e.target.value as Side })}
+              className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm font-semibold text-blue-700 focus:border-blue-500 focus:outline-none"
             >
               <option value="Left">Left</option>
               <option value="Right">Right</option>
@@ -70,20 +72,26 @@ export default function PatientBanner() {
             </label>
             <input
               type="date"
-              value={demographics.date}
-              onChange={(e) => setDemographics({ date: e.target.value })}
+              value={patient.date}
+              onChange={(e) => setPatient({ date: e.target.value })}
               className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
             />
           </div>
         </div>
-        {/* Quick Actions row */}
-        <div className="mt-2 flex items-center gap-2 border-t pt-2">
+        <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
           <button
+            type="button"
             onClick={resetAll}
             className="rounded-md bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-200"
           >
             New Patient
           </button>
+          {(activeCase.diagnosis.final || activeCase.diagnosis.provisional) && (
+            <div className="truncate text-xs text-gray-600">
+              <span className="font-semibold text-gray-800">Dx:</span>{" "}
+              {activeCase.diagnosis.final || activeCase.diagnosis.provisional}
+            </div>
+          )}
         </div>
       </div>
     </div>

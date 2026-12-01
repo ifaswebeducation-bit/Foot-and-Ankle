@@ -1,46 +1,42 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { db } from "@/lib/db";
-import type { ClinicProfile } from "@/lib/types";
+import { useAppStore } from "@/lib/store";
 
 export default function Letterhead() {
-  const [profile, setProfile] = useState<ClinicProfile | null>(null);
+  const clinicProfile = useAppStore((s) => s.clinicProfile);
 
-  useEffect(() => {
-    db.clinicProfile.toArray().then((profiles) => {
-      if (profiles.length > 0) setProfile(profiles[0]);
-    });
-  }, []);
-
-  if (!profile) return null;
+  if (!clinicProfile) return null;
 
   return (
     <div className="mb-4 border-b-2 border-gray-800 pb-3">
       <div className="flex items-start gap-4">
-        {profile.logoBase64 && (
+        {clinicProfile.logoBase64 && (
           <img
-            src={profile.logoBase64}
+            src={clinicProfile.logoBase64}
             alt="Clinic Logo"
             className="h-16 w-16 object-contain"
           />
         )}
         <div className="flex-1">
           <h1 className="text-lg font-bold text-gray-900">
-            {profile.clinicName || "Foot & Ankle Clinic"}
+            {clinicProfile.clinicName || "Foot & Ankle Clinic"}
           </h1>
-          {profile.address && (
-            <p className="text-xs text-gray-600">{profile.address}</p>
+          {clinicProfile.address && (
+            <p className="text-xs text-gray-600">{clinicProfile.address}</p>
           )}
           <div className="mt-1 flex flex-wrap gap-3 text-xs text-gray-600">
-            {profile.phone && <span>Ph: {profile.phone}</span>}
-            {profile.email && <span>Email: {profile.email}</span>}
+            {clinicProfile.phone && <span>Ph: {clinicProfile.phone}</span>}
+            {clinicProfile.email && <span>Email: {clinicProfile.email}</span>}
           </div>
         </div>
         <div className="text-right text-xs text-gray-700">
-          <p className="font-semibold">{profile.doctorName}</p>
-          {profile.qualifications && <p>{profile.qualifications}</p>}
-          {profile.registrationNo && <p>Reg: {profile.registrationNo}</p>}
+          {clinicProfile.doctorName && (
+            <p className="font-semibold">Dr. {clinicProfile.doctorName}</p>
+          )}
+          {clinicProfile.qualifications && <p>{clinicProfile.qualifications}</p>}
+          {clinicProfile.registrationNo && (
+            <p>Reg: {clinicProfile.registrationNo}</p>
+          )}
         </div>
       </div>
     </div>
@@ -49,20 +45,20 @@ export default function Letterhead() {
 
 export function PrintFooter({
   patientName,
-  uhid,
+  crNumber,
   date,
 }: {
   patientName: string;
-  uhid: string;
+  crNumber: string;
   date: string;
 }) {
   return (
-    <div className="mt-auto border-t pt-2 text-[9px] text-gray-400 flex justify-between">
+    <div className="mt-4 flex justify-between border-t pt-2 text-[9px] text-gray-500">
       <span>
-        {patientName && `Patient: ${patientName}`}
-        {uhid && ` | UHID: ${uhid}`}
+        {patientName ? `Patient: ${patientName}` : "Patient: —"}
+        {crNumber ? ` | CR No: ${crNumber}` : ""}
       </span>
-      <span>{date && `Date: ${date}`}</span>
+      <span>{date ? `Date: ${date}` : ""}</span>
     </div>
   );
 }

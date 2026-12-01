@@ -2,107 +2,202 @@
 
 import { useMemo } from "react";
 import { useAppStore } from "@/lib/store";
-import { getConsentByName } from "@/lib/consentData";
+import { getConsentByIdOrName } from "@/lib/consentData";
+import { interpolateConsentText } from "@/lib/consentParser";
+import FormattedConsentText from "@/components/consent/FormattedConsentText";
 import Letterhead, { PrintFooter } from "./Letterhead";
 
 export default function PrintConsent() {
-  const { demographics, selectedProcedure, signatures } = useAppStore();
+  const { activeCase, clinicProfile } = useAppStore();
+  const { patient, diagnosis, consent } = activeCase;
 
-  const consent = useMemo(() => {
-    if (!selectedProcedure) return null;
-    return getConsentByName(selectedProcedure);
-  }, [selectedProcedure]);
+  const selectedConsent = useMemo(
+    () => getConsentByIdOrName(consent.selectedConsentId),
+    [consent.selectedConsentId],
+  );
 
-  if (!consent) return null;
+  const autoFillCtx = useMemo(
+    () => ({ patient, clinicProfile, consent }),
+    [patient, clinicProfile, consent],
+  );
+
+  if (!selectedConsent) return null;
+
+  const activeDiagnosis =
+    diagnosis.final.trim() || diagnosis.provisional.trim() || "—";
 
   return (
-    <div className="hidden print:block print-page">
+    <div className="hidden print:block print-page break-before-page">
       <Letterhead />
 
       {/* Title */}
-      <h2 className="text-center text-base font-bold text-gray-900 mb-1">
-        {consent.procedureName.toUpperCase()} — CONSENT FORM
+      <h2 className="mb-0.5 text-center text-base font-bold text-gray-900">
+        {selectedConsent.procedureName.toUpperCase()} — CONSENT FORM
       </h2>
-      <p className="text-center text-[10px] text-gray-500 mb-3">
-        Foot & Ankle Unit, Department of Orthopedics
+      <p className="mb-3 text-center text-[10px] text-gray-600">
+        {selectedConsent.departmentHeader}
       </p>
 
-      {/* Patient Info */}
-      <div className="mb-3 grid grid-cols-4 gap-2 text-xs border rounded p-2 bg-gray-50">
-        <div><strong>Patient:</strong> {demographics.patientName || "—"}</div>
-        <div><strong>Age/Sex:</strong> {demographics.age || "—"}/{demographics.sex}</div>
-        <div><strong>UHID:</strong> {demographics.uhid || "—"}</div>
-        <div><strong>Side:</strong> {demographics.side}</div>
-        <div><strong>Date:</strong> {demographics.date || "—"}</div>
+      {/* Laterality & Diagnosis Summary Strip */}
+      <div className="mb-3 grid grid-cols-4 gap-2 rounded border border-gray-400 bg-gray-50 p-2 text-[10px] break-inside-avoid">
+        <div>
+          <strong>Patient:</strong> {patient.name || "—"}
+        </div>
+        <div>
+          <strong>Age/Sex:</strong> {patient.age || "—"}/{patient.sex || "—"}
+        </div>
+        <div>
+          <strong>CR No:</strong> {patient.crNumber || "—"}
+        </div>
+        <div>
+          <strong>Side:</strong> {patient.side}
+        </div>
+        <div className="col-span-2">
+          <strong>Diagnosis:</strong> {activeDiagnosis}
+        </div>
+        <div>
+          <strong>Surgeon:</strong>{" "}
+          {clinicProfile?.doctorName ? `Dr. ${clinicProfile.doctorName}` : "—"}
+        </div>
+        <div>
+          <strong>Date:</strong> {patient.date || "—"}
+        </div>
       </div>
 
-      {/* Consent Sections */}
-      {consent.sections.map((section, idx) => (
-        <div key={idx} className="mb-2 break-inside-avoid">
-          <h3 className="text-[11px] font-bold text-gray-800 uppercase mb-0.5">
+      {/* Verbatim Consent Body Sections */}
+      {selectedConsent.bodySections.map((section) => (
+        <div key={section.id} className="mb-2 break-inside-avoid">
+          <h3 className="mb-0.5 text-[10px] font-bold uppercase text-gray-900">
             {section.title}
           </h3>
-          {section.content && (
-            <p className="text-[10px] leading-relaxed text-gray-700 mb-1">
-              {section.content}
-            </p>
-          )}
-          {section.bullets.length > 0 && (
-            <ul className="space-y-0.5 ml-3">
-              {section.bullets.map((b, bi) => (
-                <li key={bi} className="text-[10px] leading-relaxed text-gray-700">
-                  • {b}
-                </li>
-              ))}
-            </ul>
-          )}
+          {section.blocks.map((block, bIdx) => {
+            if (block.type === "paragraph" && block.text) {
+              return (
+                <p
+                  key={bIdx}
+                  className="mb-1 text-[10px] leading-relaxed text-gray-800"
+                >
+                  <FormattedConsentText
+                    text={interpolateConsentText(block.text, autoFillCtx)}
+                  />
+                </p>
+              );
+            }
+            if (block.type === "bullet-list" && block.items) {
+              return (
+                <ul key={bIdx} className="ml-3 space-y-0.5">
+                  {block.items.map((item, iIdx) => (
+                    <li
+                      key={iIdx}
+                      className="text-[10px] leading-relaxed text-gray-800"
+                    >
+                      •{" "}
+                      <FormattedConsentText
+                        text={interpolateConsentText(item, autoFillCtx)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              );
+            }
+            return null;
+          })}
         </div>
       ))}
 
+      {consent.customNotes.trim() && (
+        <div className="mb-3 rounded border border-gray-300 p-2 text-[10px] break-inside-avoid">
+          <strong>Additional Notes:</strong> {consent.customNotes}
+        </div>
+      )}
+
       {/* Signatures */}
-      <div className="mt-6 grid grid-cols-3 gap-6 break-inside-avoid border-t pt-4">
-        {(["patient", "witness", "surgeon"] as const).map((role) => {
-          const sig = signatures[role];
-          const label =
-            role === "patient"
-              ? "Patient / Guardian"
-              : role === "witness"
-                ? "Witness"
-                : "Operating Surgeon";
-          return (
-            <div key={role} className="text-center">
-              {sig?.dataUrl ? (
-                <img
-                  src={sig.dataUrl}
-                  alt={`${label} signature`}
-                  className="mx-auto h-16 object-contain"
-                />
-              ) : (
-                <div className="mx-auto h-16 w-full border-b border-gray-400" />
-              )}
-              <p className="mt-1 text-[10px] font-medium text-gray-800">
-                {sig?.name || "___________________"}
-              </p>
-              {sig?.relationship && (
-                <p className="text-[9px] text-gray-500">
-                  ({sig.relationship})
-                </p>
-              )}
-              <p className="text-[9px] text-gray-500">{label}</p>
-              {sig?.timestamp && (
-                <p className="text-[8px] text-gray-400">
-                  {new Date(sig.timestamp).toLocaleString()}
-                </p>
-              )}
-            </div>
-          );
-        })}
+      <div className="mt-5 grid grid-cols-3 gap-6 border-t pt-4 break-inside-avoid">
+        {/* Patient / Guardian */}
+        <div className="text-center">
+          <p className="mb-1 min-h-[28px] text-[9px] text-gray-700">
+            {selectedConsent.signatureClauses.patientConsentText}
+          </p>
+          {consent.signatures.patient ? (
+            <img
+              src={consent.signatures.patient}
+              alt="Patient signature"
+              className="mx-auto h-14 object-contain"
+            />
+          ) : (
+            <div className="mx-auto h-14 w-full border-b border-gray-400" />
+          )}
+          <p className="mt-1 text-[10px] font-semibold text-gray-900">
+            {patient.name || "___________________"}
+          </p>
+          {consent.patientRelation && (
+            <p className="text-[9px] text-gray-600">
+              ({consent.patientRelation})
+            </p>
+          )}
+          <p className="text-[9px] text-gray-600">Patient / Guardian</p>
+          {consent.signedAt.patient && (
+            <p className="text-[8px] text-gray-400">
+              {new Date(consent.signedAt.patient).toLocaleString()}
+            </p>
+          )}
+        </div>
+
+        {/* Witness */}
+        <div className="text-center">
+          <p className="mb-1 min-h-[28px] text-[9px] text-gray-700">&nbsp;</p>
+          {consent.signatures.witness ? (
+            <img
+              src={consent.signatures.witness}
+              alt="Witness signature"
+              className="mx-auto h-14 object-contain"
+            />
+          ) : (
+            <div className="mx-auto h-14 w-full border-b border-gray-400" />
+          )}
+          <p className="mt-1 text-[10px] font-semibold text-gray-900">
+            {consent.witnessName || "___________________"}
+          </p>
+          <p className="text-[9px] text-gray-600">Witness</p>
+          {consent.signedAt.witness && (
+            <p className="text-[8px] text-gray-400">
+              {new Date(consent.signedAt.witness).toLocaleString()}
+            </p>
+          )}
+        </div>
+
+        {/* Operating Surgeon */}
+        <div className="text-center">
+          <p className="mb-1 min-h-[28px] text-[9px] text-gray-700">
+            {selectedConsent.signatureClauses.surgeonDeclarationText}
+          </p>
+          {consent.signatures.surgeon ? (
+            <img
+              src={consent.signatures.surgeon}
+              alt="Surgeon signature"
+              className="mx-auto h-14 object-contain"
+            />
+          ) : (
+            <div className="mx-auto h-14 w-full border-b border-gray-400" />
+          )}
+          <p className="mt-1 text-[10px] font-semibold text-gray-900">
+            {clinicProfile?.doctorName
+              ? `Dr. ${clinicProfile.doctorName}`
+              : "___________________"}
+          </p>
+          <p className="text-[9px] text-gray-600">Operating Surgeon</p>
+          {consent.signedAt.surgeon && (
+            <p className="text-[8px] text-gray-400">
+              {new Date(consent.signedAt.surgeon).toLocaleString()}
+            </p>
+          )}
+        </div>
       </div>
 
       <PrintFooter
-        patientName={demographics.patientName}
-        uhid={demographics.uhid}
-        date={demographics.date}
+        patientName={patient.name}
+        crNumber={patient.crNumber}
+        date={patient.date}
       />
     </div>
   );
