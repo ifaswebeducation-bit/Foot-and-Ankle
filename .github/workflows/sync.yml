@@ -23,9 +23,8 @@ jobs:
         run: |
           git config --global user.name "GitHub Action Sync"
           git config --global user.email "action@github.com"
-          git config --global url."https://github.com/".insteadOf git@github.com:
 
-          # Corrected HTTPS format: slash after github.com, no colon
+          # Clean HTTPS URL without colons in the host path
           SOURCE_URL="https://${SOURCE_TOKEN}@github.com/drinderjeetsingh-svg/foot-ankle-clinic.git"
 
           git remote add upstream "$SOURCE_URL" || git remote set-url upstream "$SOURCE_URL"
