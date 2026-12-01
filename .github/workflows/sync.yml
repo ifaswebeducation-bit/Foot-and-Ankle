@@ -1,8 +1,10 @@
 name: Sync from Source Repo
 
 on:
-  schedule:
-    - cron: '0 0 * * *'
+  # Triggers immediately when Account A signals a commit
+  repository_dispatch:
+    types: [upstream_commit]
+  # Keeps the manual run button
   workflow_dispatch:
 
 jobs:
@@ -21,19 +23,12 @@ jobs:
         run: |
           git config --global user.name "GitHub Action Sync"
           git config --global user.email "action@github.com"
-
-          # 1. Force Git to use HTTPS instead of SSH for all github.com requests
           git config --global url."https://github.com/".insteadOf git@github.com:
 
-          # 2. Set the authenticated HTTPS URL for Account A
-          # Ensure you replace ORG-OR-ACCOUNT-A/ORIGINAL-REPO with the actual owner and repo name
-          SOURCE_URL="git@github.com:drinderjeetsingh-svg/foot-ankle-clinic.git"
-
-          # 3. Add upstream and fetch
+          SOURCE_URL="https://git@github.com:drinderjeetsingh-svg/foot-ankle-clinic.git"
           git remote add upstream "$SOURCE_URL" || git remote set-url upstream "$SOURCE_URL"
           git fetch upstream --prune
 
-          # 4. Sync current default branch
           DEFAULT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
           echo "Syncing branch: $DEFAULT_BRANCH"
 
