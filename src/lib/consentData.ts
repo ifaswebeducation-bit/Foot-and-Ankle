@@ -126,7 +126,17 @@ export function getConsentContent(
   if (cached) return cached;
 
   const langMap = TRANSLATED_CONSENTS[lang];
-  const rawTranslated = langMap?.[english.id] || langMap?.[english.fileName];
+  const normalizedId = english.id.trim().toLowerCase();
+  const normalizedFileKey = english.fileName
+    .trim()
+    .replace(/\.json$/i, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
+  const rawTranslated =
+    langMap?.[english.id] ||
+    langMap?.[normalizedId] ||
+    langMap?.[normalizedFileKey] ||
+    langMap?.[english.fileName];
   if (rawTranslated) {
     const parsed = parseConsentJson(rawTranslated, english.fileName, lang, false);
     _langCache.set(cacheKey, parsed);
