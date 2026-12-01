@@ -30,6 +30,8 @@ import {
   generateClinicalSummary,
   toggleMultiSelect,
 } from "@/lib/examSummary";
+import { PlannedSurgerySelector } from "./PlannedSurgerySelector";
+import { InvestigationsSection } from "./InvestigationsSection";
 import type {
   MotorPower,
   PulseGrade,
@@ -1896,6 +1898,12 @@ export default function ExamModule() {
                   </div>
                 )}
               </div>
+
+              {/* Planned Surgery / Procedure (Auto-syncs with Consents) */}
+              <PlannedSurgerySelector />
+
+              {/* Optional Foot & Ankle Investigations */}
+              <InvestigationsSection />
 
               {/* Plan / Notes */}
               <div>

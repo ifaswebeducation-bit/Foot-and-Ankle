@@ -292,11 +292,49 @@ export interface ConsentEntry {
   };
 }
 
+export interface PlannedSurgeriesState {
+  selectedConsentIds: string[];
+  hasOthers: boolean;
+  customSurgeryNames: string[];
+}
+
+export type InvestigationModality =
+  | "xray-ankle"
+  | "xray-foot"
+  | "ct"
+  | "mri"
+  | "usg"
+  | "other";
+
+export interface InvestigationOrder {
+  id: string;
+  modality: InvestigationModality;
+  studyName: string;
+  laterality: Side;
+  notes?: string;
+  usgSpecificAreas?: string[];
+  usgCustomArea?: string;
+}
+
+export interface InvestigationsState {
+  enabled: boolean;
+  defaultLaterality: Side;
+  orders: InvestigationOrder[];
+  xrayAnkleOther: string;
+  xrayFootOther: string;
+  ctTags: string[];
+  ctNote: string;
+  mriNote: string;
+  otherInvestigations: string;
+}
+
 export interface ActiveCase {
   patient: PatientInfo;
   exam: FootAnkleExamState;
   modules: PathologyModulesState;
   diagnosis: DiagnosisState;
+  plannedSurgeries: PlannedSurgeriesState;
+  investigations: InvestigationsState;
   consents: ConsentEntry[];
 }
 
@@ -357,6 +395,8 @@ export interface PatientCase {
   exam: FootAnkleExamState;
   modules?: PathologyModulesState;
   diagnosis: DiagnosisState | Record<string, unknown>;
+  plannedSurgeries?: PlannedSurgeriesState;
+  investigations?: InvestigationsState;
   consents?: ConsentEntry[];
   consent?: Record<string, unknown>;
 }

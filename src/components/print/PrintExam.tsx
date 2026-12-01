@@ -83,6 +83,47 @@ export default function PrintExam() {
               <strong>Plan / Notes:</strong> {diagnosis.notes}
             </div>
           )}
+          {(activeCase.plannedSurgeries.selectedConsentIds.length > 0 ||
+            (activeCase.plannedSurgeries.hasOthers &&
+              activeCase.plannedSurgeries.customSurgeryNames.length > 0)) && (
+            <div className="mt-1">
+              <strong>Planned Surgery / Procedure:</strong>{" "}
+              {[
+                ...activeCase.plannedSurgeries.selectedConsentIds,
+                ...(activeCase.plannedSurgeries.hasOthers
+                  ? activeCase.plannedSurgeries.customSurgeryNames
+                  : []),
+              ].join(", ")}
+            </div>
+          )}
+          {(activeCase.investigations.orders.length > 0 ||
+            activeCase.investigations.xrayAnkleOther.trim() ||
+            activeCase.investigations.xrayFootOther.trim() ||
+            activeCase.investigations.otherInvestigations.trim()) && (
+            <div className="mt-1">
+              <strong>Investigations Ordered:</strong>
+              <ul className="list-disc pl-5 mt-0.5">
+                {activeCase.investigations.orders.map((o) => (
+                  <li key={o.id}>
+                    {o.studyName} ({o.laterality})
+                    {o.usgSpecificAreas && o.usgSpecificAreas.length > 0
+                      ? ` — ${o.usgSpecificAreas.join(", ")}`
+                      : ""}
+                    {o.usgCustomArea?.trim() ? ` (${o.usgCustomArea.trim()})` : ""}
+                  </li>
+                ))}
+                {activeCase.investigations.xrayAnkleOther.trim() && (
+                  <li>Other Ankle X-Ray: {activeCase.investigations.xrayAnkleOther.trim()}</li>
+                )}
+                {activeCase.investigations.xrayFootOther.trim() && (
+                  <li>Other Foot X-Ray: {activeCase.investigations.xrayFootOther.trim()}</li>
+                )}
+                {activeCase.investigations.otherInvestigations.trim() && (
+                  <li>Other: {activeCase.investigations.otherInvestigations.trim()}</li>
+                )}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

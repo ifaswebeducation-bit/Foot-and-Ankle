@@ -391,6 +391,70 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
     lines.push(`  Plan / Notes: ${diagnosis.notes.trim()}`);
   }
 
+  const { plannedSurgeries, investigations } = activeCase;
+  if (
+    plannedSurgeries &&
+    (plannedSurgeries.selectedConsentIds.length > 0 ||
+      (plannedSurgeries.hasOthers && plannedSurgeries.customSurgeryNames.length > 0))
+  ) {
+    lines.push("");
+    lines.push("PLANNED SURGERY / PROCEDURE:");
+    plannedSurgeries.selectedConsentIds.forEach((id) => {
+      lines.push(`  • ${id}`);
+    });
+    if (plannedSurgeries.hasOthers && plannedSurgeries.customSurgeryNames.length > 0) {
+      plannedSurgeries.customSurgeryNames.forEach((name) => {
+        lines.push(`  • ${name} (Custom)`);
+      });
+    }
+  }
+
+  if (
+    investigations &&
+    (investigations.orders.length > 0 ||
+      investigations.xrayAnkleOther.trim() ||
+      investigations.xrayFootOther.trim() ||
+      investigations.otherInvestigations.trim())
+  ) {
+    lines.push("");
+    lines.push("INVESTIGATIONS ORDERED:");
+    investigations.orders.forEach((o) => {
+      const extras: string[] = [];
+      if (o.modality === "ct") {
+        if (investigations.ctTags.length > 0) {
+          extras.push(investigations.ctTags.join(", "));
+        }
+        if (investigations.ctNote.trim()) {
+          extras.push(investigations.ctNote.trim());
+        }
+      }
+      if (o.modality === "mri" && investigations.mriNote.trim()) {
+        extras.push(investigations.mriNote.trim());
+      }
+      if (o.modality === "usg") {
+        const areas = [
+          ...(o.usgSpecificAreas || []),
+          ...(o.usgCustomArea?.trim() ? [o.usgCustomArea.trim()] : []),
+        ];
+        if (areas.length > 0) {
+          extras.push(`Area: ${areas.join(", ")}`);
+        }
+      }
+      lines.push(
+        `  • ${o.studyName} (${o.laterality})${extras.length > 0 ? ` — ${extras.join(" | ")}` : ""}`,
+      );
+    });
+    if (investigations.xrayAnkleOther.trim()) {
+      lines.push(`  • Other Ankle X-Ray: ${investigations.xrayAnkleOther.trim()}`);
+    }
+    if (investigations.xrayFootOther.trim()) {
+      lines.push(`  • Other Foot X-Ray: ${investigations.xrayFootOther.trim()}`);
+    }
+    if (investigations.otherInvestigations.trim()) {
+      lines.push(`  • Other: ${investigations.otherInvestigations.trim()}`);
+    }
+  }
+
   return lines.join("\n");
 }
 

@@ -8,11 +8,16 @@ import type {
   DiabeticUlcerEntry,
   DiagnosisEntry,
   FootAnkleExamState,
+  InvestigationModality,
+  InvestigationOrder,
+  InvestigationsState,
   PathologyModulesState,
   PatientInfo,
+  PlannedSurgeriesState,
   Side,
   TraumaModuleState,
 } from "./types";
+import { getAllConsents } from "./consentData";
 import {
   createInitialExamState,
   createInitialModulesState,
@@ -87,6 +92,22 @@ function createInitialActiveCase(): ActiveCase {
       provisionalList: [],
       finalList: [],
       notes: "",
+    },
+    plannedSurgeries: {
+      selectedConsentIds: [],
+      hasOthers: false,
+      customSurgeryNames: [],
+    },
+    investigations: {
+      enabled: false,
+      defaultLaterality: "Right",
+      orders: [],
+      xrayAnkleOther: "",
+      xrayFootOther: "",
+      ctTags: [],
+      ctNote: "",
+      mriNote: "",
+      otherInvestigations: "",
     },
     consents: [createEmptyConsentEntry("Right", "en")],
   };
@@ -233,6 +254,31 @@ export function normalizeActiveCase(raw: Record<string, unknown>): ActiveCase {
     consents = [createEmptyConsentEntry(patient.side, "en")];
   }
 
+  const rawPlanned = (raw.plannedSurgeries as Partial<PlannedSurgeriesState>) || {};
+  const plannedSurgeries: PlannedSurgeriesState = {
+    selectedConsentIds: Array.isArray(rawPlanned.selectedConsentIds)
+      ? rawPlanned.selectedConsentIds
+      : [],
+    hasOthers: Boolean(rawPlanned.hasOthers),
+    customSurgeryNames: Array.isArray(rawPlanned.customSurgeryNames)
+      ? rawPlanned.customSurgeryNames
+      : [],
+  };
+
+  const rawInv = (raw.investigations as Partial<InvestigationsState>) || {};
+  const investigations: InvestigationsState = {
+    enabled: Boolean(rawInv.enabled),
+    defaultLaterality: rawInv.defaultLaterality || patient.side || "Right",
+    orders: Array.isArray(rawInv.orders) ? rawInv.orders : [],
+    xrayAnkleOther: typeof rawInv.xrayAnkleOther === "string" ? rawInv.xrayAnkleOther : "",
+    xrayFootOther: typeof rawInv.xrayFootOther === "string" ? rawInv.xrayFootOther : "",
+    ctTags: Array.isArray(rawInv.ctTags) ? rawInv.ctTags : [],
+    ctNote: typeof rawInv.ctNote === "string" ? rawInv.ctNote : "",
+    mriNote: typeof rawInv.mriNote === "string" ? rawInv.mriNote : "",
+    otherInvestigations:
+      typeof rawInv.otherInvestigations === "string" ? rawInv.otherInvestigations : "",
+  };
+
   return {
     patient,
     exam,
@@ -242,6 +288,8 @@ export function normalizeActiveCase(raw: Record<string, unknown>): ActiveCase {
       finalList,
       notes: typeof rawDiag.notes === "string" ? rawDiag.notes : "",
     },
+    plannedSurgeries,
+    investigations,
     consents,
   };
 }
@@ -295,6 +343,11 @@ interface AppState {
 
   /* ---- multi-diagnosis updaters ---- */
   addDiagnosis: (kind: "provisionalList" | "finalList", text?: string, side?: Side) => void;
+  setPlannedSurgeries: (patch: Partial<PlannedSurgeriesState>) => void;
+  togglePlannedSurgery: (consentId: string) => void;
+  setInvestigations: (patch: Partial<InvestigationsState>) => void;
+  toggleInvestigationStudy: (modality: InvestigationModality, studyName: string) => void;
+  updateInvestigationOrder: (id: string, patch: Partial<InvestigationOrder>) => void;
   updateDiagnosis: (
     kind: "provisionalList" | "finalList",
     id: string,
@@ -568,6 +621,143 @@ export const useAppStore = create<AppState>((set, get) => ({
         diagnosis: {
           ...s.activeCase.diagnosis,
           [kind]: s.activeCase.diagnosis[kind].filter((d) => d.id !== id),
+        },
+      },
+    })),
+
+  setPlannedSurgeries: (patch) =>
+    set((s) => ({
+      activeCase: {
+        ...s.activeCase,
+        plannedSurgeries: { ...s.activeCase.plannedSurgeries, ...patch },
+      },
+    })),
+
+  togglePlannedSurgery: (consentId) =>
+    set((s) => {
+      const prevIds = s.activeCase.plannedSurgeries.selectedConsentIds;
+      const isSelected = prevIds.includes(consentId);
+      const nextIds = isSelected
+        ? prevIds.filter((id) => id !== consentId)
+        : [...prevIds, consentId];
+
+      let nextConsents = [...s.activeCase.consents];
+      const allConsents = getAllConsents();
+      const proc = allConsents.find(
+        (c) => c.id === consentId || c.procedureName === consentId,
+      );
+
+      if (!isSelected && proc) {
+        const alreadyExists = nextConsents.some(
+          (c) =>
+            c.consentTemplateId === proc.id ||
+            c.consentTemplateId === proc.procedureName,
+        );
+        if (!alreadyExists) {
+          const emptyIdx = nextConsents.findIndex(
+            (c) =>
+              !c.consentTemplateId &&
+              !c.signatures.patient &&
+              !c.signatures.surgeon &&
+              !c.signatures.witness,
+          );
+          if (emptyIdx !== -1) {
+            nextConsents[emptyIdx] = {
+              ...nextConsents[emptyIdx],
+              consentTemplateId: proc.id,
+              procedureName: proc.procedureName,
+              side: s.activeCase.patient.side,
+            };
+          } else {
+            const newEntry = createEmptyConsentEntry(
+              s.activeCase.patient.side,
+              nextConsents[0]?.language || "en",
+            );
+            newEntry.consentTemplateId = proc.id;
+            newEntry.procedureName = proc.procedureName;
+            nextConsents.push(newEntry);
+          }
+        }
+      } else if (isSelected) {
+        nextConsents = nextConsents.filter((c) => {
+          const matches =
+            c.consentTemplateId === consentId ||
+            (proc && c.consentTemplateId === proc.procedureName);
+          if (!matches) return true;
+          const isSigned =
+            Boolean(c.signatures.patient) ||
+            Boolean(c.signatures.surgeon) ||
+            Boolean(c.signatures.witness);
+          return isSigned;
+        });
+        if (nextConsents.length === 0) {
+          nextConsents = [
+            createEmptyConsentEntry(
+              s.activeCase.patient.side,
+              s.activeCase.consents[0]?.language || "en",
+            ),
+          ];
+        }
+      }
+
+      return {
+        activeCase: {
+          ...s.activeCase,
+          plannedSurgeries: {
+            ...s.activeCase.plannedSurgeries,
+            selectedConsentIds: nextIds,
+          },
+          consents: nextConsents,
+        },
+      };
+    }),
+
+  setInvestigations: (patch) =>
+    set((s) => ({
+      activeCase: {
+        ...s.activeCase,
+        investigations: { ...s.activeCase.investigations, ...patch },
+      },
+    })),
+
+  toggleInvestigationStudy: (modality, studyName) =>
+    set((s) => {
+      const inv = s.activeCase.investigations;
+      const exists = inv.orders.some(
+        (o) => o.modality === modality && o.studyName === studyName,
+      );
+      const nextOrders = exists
+        ? inv.orders.filter(
+            (o) => !(o.modality === modality && o.studyName === studyName),
+          )
+        : [
+            ...inv.orders,
+            {
+              id: makeId("inv"),
+              modality,
+              studyName,
+              laterality: inv.defaultLaterality || s.activeCase.patient.side || "Right",
+              usgSpecificAreas: modality === "usg" ? [] : undefined,
+              usgCustomArea: modality === "usg" ? "" : undefined,
+            },
+          ];
+      return {
+        activeCase: {
+          ...s.activeCase,
+          investigations: { ...inv, orders: nextOrders },
+        },
+      };
+    }),
+
+  updateInvestigationOrder: (id, patch) =>
+    set((s) => ({
+      activeCase: {
+        ...s.activeCase,
+        investigations: {
+          ...s.activeCase.investigations,
+          orders: s.activeCase.investigations.orders.map((o) =>
+            o.id === id ? { ...o, ...patch } : o,
+          ),
         },
       },
     })),

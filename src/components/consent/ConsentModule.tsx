@@ -39,7 +39,7 @@ export default function ConsentModule() {
     applySignaturesToAllConsents,
   } = useAppStore();
 
-  const { patient, diagnosis, consents } = activeCase;
+  const { patient, diagnosis, consents, plannedSurgeries } = activeCase;
   const [searchQuery, setSearchQuery] = useState("");
   const [syncedFeedback, setSyncedFeedback] = useState(false);
 
@@ -107,6 +107,15 @@ export default function ConsentModule() {
     <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
       {/* Procedure Selector Sidebar */}
       <aside className="shrink-0 border-b bg-white lg:w-68 lg:border-b-0 lg:border-r">
+        {plannedSurgeries.hasOthers &&
+          plannedSurgeries.customSurgeryNames.length > 0 && (
+            <div className="m-3 mb-0 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+              <div className="font-semibold">Custom Planned Surgery (Others):</div>
+              <div className="mt-0.5 text-amber-800">
+                {plannedSurgeries.customSurgeryNames.join(", ")}
+              </div>
+            </div>
+          )}
         <div className="p-3">
           <div className="relative mb-2">
             <Search className="absolute left-2.5 top-2 h-4 w-4 text-gray-400" />

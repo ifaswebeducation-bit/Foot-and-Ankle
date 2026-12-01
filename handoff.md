@@ -3,7 +3,7 @@
 **Date:** 2026-12-01  
 **Workspace:** `/Volumes/T7 Shield/Foot and ankle consents json/foot-ankle-clinic`  
 **GitHub Repo (Private):** `https://github.com/drinderjeetsingh-svg/foot-ankle-clinic`  
-**Branch / Latest Commit:** `main` (`a4b74d0` — `feat: inline exam detailing, diabetic/trauma/VAS/IFAS modules, multi-diagnosis, multi-consent packet, and 6-language consents`)
+**Branch / Latest Commit:** `main` (`520844f` — `UI & Print Upgrade: Pre-printed letterhead space, bordered blank form, full-width adaptive layout`)  
 
 ---
 
@@ -36,7 +36,7 @@ A **100% local-first, zero-backend clinical web application** for **Foot & Ankle
 - `src/components/exam/ExamModule.tsx` — Single-page scrollable 8-section workbench with inline detailing, `Details / Remarks` inputs on Palpation/Pulses, Deformity, ROM, Neurology, and Special Tests, plus multi-row Provisional & Final Diagnoses (`Copy All Provisional → Final`).
 
 ### Multi-Procedure Consent Packet & 7-Language Support
-- `src/data/consents/` — 31 surgical consent JSONs + `Foot and Ankle Examination.json` + `translatedRegistry.ts` (static registry for `hi`, `gu`, `pa`, `ta`, `ml`, `kn`).
+- `src/data/consents/` — 31 surgical consent JSONs + `Foot and Ankle Examination.json` + `translatedRegistry.ts` (static registry; `hi`, `gu`, `pa`, `ta` populated; `ml`, `kn` pending).
 - `src/data/consentUiLabels.ts` — 7-language UI labels (`en`, `hi`, `gu`, `pa`, `ta`, `ml`, `kn`) and `getFontClassForLanguage()`.
 - `src/app/layout.tsx` & `src/app/globals.css` — Loads 6 Indic `Noto Sans` fonts via `next/font/google` and maps `.font-lang-{code}` classes for crisp screen and A4 PDF rendering.
 - `src/lib/consentData.ts` — Exposes `getAllConsents()`, `getConsentByIdOrName()`, and `getConsentContent(templateId, lang)` with clean English fallback when translations are not yet generated.
@@ -45,19 +45,18 @@ A **100% local-first, zero-backend clinical web application** for **Foot & Ankle
 - `src/components/consent/SignatureBlock.tsx` — 3 touch/stylus canvas pads per consent entry in the packet.
 - `scripts/translate-consents.mjs` — Ready-to-run Node script (`GEMINI_API_KEY="..." node scripts/translate-consents.mjs`) that translates all 31 English consent JSONs into `hi`, `gu`, `pa`, `ta`, `ml`, `kn` and rebuilds `translatedRegistry.ts`.
 
-### Shell, Modals & Print
-- `src/components/AppShell.tsx`, `PatientBanner.tsx`, `ClinicSetupModal.tsx`, `SavedCasesDrawer.tsx`
-- `src/components/print/Letterhead.tsx`, `PrintExam.tsx`, `PrintConsent.tsx` — A4 `@media print` templates; `PrintConsent` prints each consent in the packet on its own A4 page (`break-before-page`) and supports Bilingual Print (vernacular followed by English).
+### Shell, Modals, Exports & Print
+- `src/components/AppShell.tsx`, `PatientBanner.tsx`, `ClinicSetupModal.tsx`, `SavedCasesDrawer.tsx` — Full-width `max-w-[1920px]` adaptive layout, larger readable typography (`text-sm lg:text-[15px]`, `min-h-[40px]`), and 3-zone Exam workbench (`210px` nav, fluid center, collapsible `340px–380px` Live Clinical Summary rail on `xl+`).
+- `src/components/ExportShareMenu.tsx`, `src/lib/exportDocx.ts`, `src/lib/exportPdf.ts`, `src/lib/batchExport.ts`, `src/lib/shareCase.ts` — Client-side `.docx`, `.pdf`, batch `.zip`/`.csv` export, and 1-tap share/email.
+- `src/components/print/Letterhead.tsx`, `PrintExam.tsx`, `PrintConsent.tsx`, `src/components/PrintableBlankForm.tsx` — A4 `@media print` templates. `PrintableBlankForm` supports **Pre-printed Letterhead** (`35mm`/`45mm`/`55mm`/custom `mm` spacer, persisted in `localStorage` `fa_letterhead_settings`) vs **Digital Header**, crisp `slate-800` boxed section borders, `1px solid #334155` table gridlines, Page 2 `12mm` running patient strip, and optional spacer on filled Exam/Consent prints. `PrintConsent` prints each consent in the packet on its own A4 page (`break-before-page`) and supports Bilingual Print.
 
 ---
 
 ## 3. How to Resume in a New Chat
-1. Read `state.md` and `memory.md` in `foot-ankle-clinic/` first.
+1. Read `state.md`, `memory.md`, and `projectoverview.md` in `foot-ankle-clinic/` first.
 2. Run `cd "/Volumes/T7 Shield/Foot and ankle consents json/foot-ankle-clinic" && npm run dev` to test in browser or `npm run build` to verify builds.
 3. Good next candidates if requested by user:
-   - Run `GEMINI_API_KEY="..." node scripts/translate-consents.mjs` to generate the 6-language consent JSONs and commit them.
-   - Push `main` (`a4b74d0`) to GitHub (`git push origin main`).
-   - Interactive browser/UI verification of inline detailing, Diabetic/Trauma/VAS/IFAS modules, multi-consent packet, and A4 print preview.
-   - Separate Print options (e.g., Print Exam Only / Print Consent Only / Print Both).
+   - Translate remaining `ml` (Malayalam) and `kn` (Kannada) consent JSONs (`scripts/translate-consents.mjs`).
+   - Interactive browser/UI verification at 390px, 768px, 1440px, 1920px+ and A4 Print Preview.
    - Generating PWA icons (`public/icon-192.png`, `public/icon-512.png`).
    - Deploying to Vercel Hobby plan from GitHub.
