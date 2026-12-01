@@ -20,11 +20,24 @@ export const FOOTWEAR_MODIFICATION_OPTIONS = [
   "Insoles",
   "Flat Borders",
   "Wedges",
+  "Others",
 ];
 
-export const WEAR_PATTERN_OPTIONS = ["Medial", "Lateral", "Heel", "Anterior"];
+export const WEAR_PATTERN_OPTIONS = [
+  "Medial",
+  "Lateral",
+  "Heel",
+  "Anterior",
+  "Others",
+];
 
-export const WALKING_AID_OPTIONS = ["None", "Walker", "Crutches", "Cane"];
+export const WALKING_AID_OPTIONS = [
+  "None",
+  "Walker",
+  "Crutches",
+  "Cane",
+  "Others",
+];
 
 export const ORTHOTIC_OPTIONS = [
   "None",
@@ -33,6 +46,7 @@ export const ORTHOTIC_OPTIONS = [
   "CAM Boot",
   "FRO",
   "Soft Braces",
+  "Others",
 ];
 
 export const GAIT_PATTERN_OPTIONS = [
@@ -78,6 +92,7 @@ export const RAY_TOE_DEFORMITY_OPTIONS = [
   "Hammer Toe",
   "Syndactyly",
   "Polydactyly",
+  "Others",
 ];
 
 export const TENDERNESS_LANDMARK_OPTIONS = [
@@ -291,6 +306,25 @@ export const ANATOMICAL_ZONE_PILLS = [
   "1st MTP",
   "5th MTP",
   "Ankle",
+] as const;
+
+export const PLANTAR_LOCATION_PILLS = [
+  "1st MTH",
+  "2nd–4th MTH",
+  "5th MTH",
+  "Great Toe",
+  "Lesser Toes",
+  "Heel",
+  "Midfoot",
+  "Lateral Border",
+] as const;
+
+export const WEB_SPACE_LOCATION_PILLS = [
+  "1st Web",
+  "2nd Web",
+  "3rd Web",
+  "4th Web",
+  "All Web Spaces",
 ] as const;
 
 export const ULCER_SITE_PILLS = [

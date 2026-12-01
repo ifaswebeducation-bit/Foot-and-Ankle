@@ -62,18 +62,39 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
   lines.push(`Side: ${side} | Date: ${patient.date || "—"}`);
   lines.push("");
 
+  const formatListWithOthers = (items: string[], othersText?: string) =>
+    items
+      .map((item) =>
+        item === "Others" && othersText?.trim()
+          ? `Others: ${othersText.trim()}`
+          : item,
+      )
+      .join(", ");
+
   // 1. Footwear & Gait
   lines.push("1. FOOTWEAR & GAIT:");
   if (exam.footwearModifications.length > 0) {
-    lines.push(`  Modifications: ${exam.footwearModifications.join(", ")}`);
+    lines.push(
+      `  Modifications: ${formatListWithOthers(exam.footwearModifications, exam.othersNotes?.footwearModifications)}`,
+    );
   }
   if (exam.wearPatterns.length > 0) {
-    lines.push(`  Wear Patterns: ${exam.wearPatterns.join(", ")}`);
+    lines.push(
+      `  Wear Patterns: ${formatListWithOthers(exam.wearPatterns, exam.othersNotes?.wearPatterns)}`,
+    );
   }
-  lines.push(`  Walking Aids: ${exam.walkingAids.join(", ") || "None"}`);
-  lines.push(`  Orthotics: ${exam.orthotics.join(", ") || "None"}`);
   lines.push(
-    `  Gait: ${exam.gaitPattern}${exam.gaitNote ? ` (${exam.gaitNote})` : ""}`,
+    `  Walking Aids: ${formatListWithOthers(exam.walkingAids, exam.othersNotes?.walkingAids) || "None"}`,
+  );
+  lines.push(
+    `  Orthotics: ${formatListWithOthers(exam.orthotics, exam.othersNotes?.orthotics) || "None"}`,
+  );
+  const gaitStr =
+    exam.gaitPattern === "Others" && exam.othersNotes?.gaitPattern?.trim()
+      ? `Others: ${exam.othersNotes.gaitPattern.trim()}`
+      : exam.gaitPattern;
+  lines.push(
+    `  Gait: ${gaitStr}${exam.gaitNote ? ` (${exam.gaitNote})` : ""}`,
   );
   if (exam.footProgressionAngle) {
     lines.push(`  Foot Progression Angle: ${exam.footProgressionAngle}°`);
@@ -107,7 +128,9 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
   }
 
   const detailedToeDeformities = exam.rayToeDeformities.map((d) =>
-    formatToeDetail(d, exam.toeDetails?.[d]),
+    d === "Others" && exam.othersNotes?.rayToeDeformities?.trim()
+      ? `Others: ${exam.othersNotes.rayToeDeformities.trim()}`
+      : formatToeDetail(d, exam.toeDetails?.[d]),
   );
   lines.push(
     `  From Front: MM/LM Relation ${exam.mmLmRelation}${exam.mmLmNote ? ` (${exam.mmLmNote})` : ""}; Forefoot-Hindfoot: ${exam.forefootHindfootAlignment}${detailedToeDeformities.length > 0 ? `; Deformities: ${detailedToeDeformities.join("; ")}` : ""}`,
@@ -134,8 +157,15 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
           exam.trophicUlcersSite,
         )
       : "Absent";
+  const webSpaceStr =
+    exam.webSpaceFungal === "Present"
+      ? formatSiteDetail(
+          "Present",
+          exam.siteDetails?.["Web Space Fungal Infections"],
+        )
+      : "Absent";
   lines.push(
-    `  From Below: Callosities ${callositiesStr}; Trophic Ulcers ${ulcersStr}; Web Space Fungal: ${exam.webSpaceFungal}`,
+    `  From Below: Callosities ${callositiesStr}; Trophic Ulcers ${ulcersStr}; Web Space Fungal: ${webSpaceStr}`,
   );
 
   // 3. Palpation & Vascular

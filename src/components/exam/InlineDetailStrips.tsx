@@ -88,10 +88,14 @@ export function SiteFindingDetailStrip({
   findingName,
   detail,
   onChange,
+  zoneOptions = ANATOMICAL_ZONE_PILLS,
+  placeholder,
 }: {
   findingName: string;
   detail: SiteFindingDetail;
   onChange: (next: SiteFindingDetail) => void;
+  zoneOptions?: readonly string[];
+  placeholder?: string;
 }) {
   return (
     <div className="mt-1.5 rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5">
@@ -101,7 +105,7 @@ export function SiteFindingDetailStrip({
         </span>
       </div>
       <div className="mb-2 flex flex-wrap gap-1">
-        {ANATOMICAL_ZONE_PILLS.map((zone) => {
+        {zoneOptions.map((zone) => {
           const active = detail.zones.includes(zone);
           return (
             <button
@@ -128,7 +132,7 @@ export function SiteFindingDetailStrip({
         type="text"
         value={detail.note}
         onChange={(e) => onChange({ ...detail, note: e.target.value })}
-        placeholder={`Site / size / details for ${findingName}...`}
+        placeholder={placeholder ?? `Site / size / details for ${findingName}...`}
         className="w-full rounded border border-indigo-200 bg-white px-2 py-1 text-xs text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none"
       />
     </div>

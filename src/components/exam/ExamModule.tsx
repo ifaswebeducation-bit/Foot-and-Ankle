@@ -15,6 +15,8 @@ import {
   WEIGHT_BEARING_BORDER_OPTIONS,
   LOCAL_FINDINGS_OPTIONS,
   RAY_TOE_DEFORMITY_OPTIONS,
+  PLANTAR_LOCATION_PILLS,
+  WEB_SPACE_LOCATION_PILLS,
   TENDERNESS_LANDMARK_OPTIONS,
   ROM_DEFINITIONS,
   SENSORY_DERMATOMES,
@@ -248,49 +250,121 @@ export default function ExamModule() {
             }
           >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <MultiPillField
-                label="Footwear Modifications"
-                options={FOOTWEAR_MODIFICATION_OPTIONS}
-                selected={exam.footwearModifications}
-                onToggle={(v) =>
-                  setExam({
-                    footwearModifications: toggleMultiSelect(
-                      exam.footwearModifications,
-                      v,
-                    ),
-                  })
-                }
-              />
-              <MultiPillField
-                label="Wear Patterns"
-                options={WEAR_PATTERN_OPTIONS}
-                selected={exam.wearPatterns}
-                onToggle={(v) =>
-                  setExam({
-                    wearPatterns: toggleMultiSelect(exam.wearPatterns, v),
-                  })
-                }
-              />
-              <MultiPillField
-                label="Walking Aids"
-                options={WALKING_AID_OPTIONS}
-                selected={exam.walkingAids}
-                onToggle={(v) =>
-                  setExam({
-                    walkingAids: toggleMultiSelect(exam.walkingAids, v, true),
-                  })
-                }
-              />
-              <MultiPillField
-                label="Orthotics"
-                options={ORTHOTIC_OPTIONS}
-                selected={exam.orthotics}
-                onToggle={(v) =>
-                  setExam({
-                    orthotics: toggleMultiSelect(exam.orthotics, v, true),
-                  })
-                }
-              />
+              <div>
+                <MultiPillField
+                  label="Footwear Modifications"
+                  options={FOOTWEAR_MODIFICATION_OPTIONS}
+                  selected={exam.footwearModifications}
+                  onToggle={(v) =>
+                    setExam({
+                      footwearModifications: toggleMultiSelect(
+                        exam.footwearModifications,
+                        v,
+                      ),
+                    })
+                  }
+                />
+                {exam.footwearModifications.includes("Others") && (
+                  <input
+                    type="text"
+                    value={exam.othersNotes?.footwearModifications || ""}
+                    onChange={(e) =>
+                      setExam({
+                        othersNotes: {
+                          ...(exam.othersNotes || {}),
+                          footwearModifications: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Please specify:"
+                    className="mt-1.5 w-full rounded-lg border border-blue-200 bg-blue-50/40 px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                  />
+                )}
+              </div>
+              <div>
+                <MultiPillField
+                  label="Wear Patterns"
+                  options={WEAR_PATTERN_OPTIONS}
+                  selected={exam.wearPatterns}
+                  onToggle={(v) =>
+                    setExam({
+                      wearPatterns: toggleMultiSelect(exam.wearPatterns, v),
+                    })
+                  }
+                />
+                {exam.wearPatterns.includes("Others") && (
+                  <input
+                    type="text"
+                    value={exam.othersNotes?.wearPatterns || ""}
+                    onChange={(e) =>
+                      setExam({
+                        othersNotes: {
+                          ...(exam.othersNotes || {}),
+                          wearPatterns: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Please specify:"
+                    className="mt-1.5 w-full rounded-lg border border-blue-200 bg-blue-50/40 px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                  />
+                )}
+              </div>
+              <div>
+                <MultiPillField
+                  label="Walking Aids"
+                  options={WALKING_AID_OPTIONS}
+                  selected={exam.walkingAids}
+                  onToggle={(v) =>
+                    setExam({
+                      walkingAids: toggleMultiSelect(exam.walkingAids, v, true),
+                    })
+                  }
+                />
+                {exam.walkingAids.includes("Others") && (
+                  <input
+                    type="text"
+                    value={exam.othersNotes?.walkingAids || ""}
+                    onChange={(e) =>
+                      setExam({
+                        othersNotes: {
+                          ...(exam.othersNotes || {}),
+                          walkingAids: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Please specify:"
+                    className="mt-1.5 w-full rounded-lg border border-blue-200 bg-blue-50/40 px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                  />
+                )}
+              </div>
+              <div>
+                <MultiPillField
+                  label="Orthotics"
+                  options={ORTHOTIC_OPTIONS}
+                  selected={exam.orthotics}
+                  onToggle={(v) =>
+                    setExam({
+                      orthotics: toggleMultiSelect(exam.orthotics, v, true),
+                    })
+                  }
+                />
+                {exam.orthotics.includes("Others") && (
+                  <input
+                    type="text"
+                    value={exam.othersNotes?.orthotics || ""}
+                    onChange={(e) =>
+                      setExam({
+                        othersNotes: {
+                          ...(exam.othersNotes || {}),
+                          orthotics: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Please specify:"
+                    className="mt-1.5 w-full rounded-lg border border-blue-200 bg-blue-50/40 px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                  />
+                )}
+              </div>
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -301,6 +375,22 @@ export default function ExamModule() {
                   value={exam.gaitPattern}
                   onChange={(v) => setExam({ gaitPattern: v })}
                 />
+                {exam.gaitPattern === "Others" && (
+                  <input
+                    type="text"
+                    value={exam.othersNotes?.gaitPattern || ""}
+                    onChange={(e) =>
+                      setExam({
+                        othersNotes: {
+                          ...(exam.othersNotes || {}),
+                          gaitPattern: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Please specify:"
+                    className="mt-1.5 w-full rounded-lg border border-blue-200 bg-blue-50/40 px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                  />
+                )}
                 <input
                   type="text"
                   value={exam.gaitNote}
@@ -537,6 +627,22 @@ export default function ExamModule() {
                         })
                       }
                     />
+                    {exam.rayToeDeformities.includes("Others") && (
+                      <input
+                        type="text"
+                        value={exam.othersNotes?.rayToeDeformities || ""}
+                        onChange={(e) =>
+                          setExam({
+                            othersNotes: {
+                              ...(exam.othersNotes || {}),
+                              rayToeDeformities: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Please specify:"
+                        className="mt-1.5 w-full rounded-lg border border-blue-200 bg-blue-50/40 px-2.5 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                      />
+                    )}
                     {exam.rayToeDeformities
                       .filter((d) =>
                         (TOE_DEFORMITY_PILLS as readonly string[]).includes(d),
@@ -672,6 +778,8 @@ export default function ExamModule() {
                     {exam.callosities === "Present" && (
                       <SiteFindingDetailStrip
                         findingName="Callosities"
+                        zoneOptions={PLANTAR_LOCATION_PILLS}
+                        placeholder="Exact location / details"
                         detail={
                           exam.siteDetails["Callosities"] || {
                             zones: [],
@@ -697,6 +805,8 @@ export default function ExamModule() {
                     {exam.trophicUlcers === "Present" && (
                       <SiteFindingDetailStrip
                         findingName="Trophic Ulcers"
+                        zoneOptions={PLANTAR_LOCATION_PILLS}
+                        placeholder="Exact location / size / details"
                         detail={
                           exam.siteDetails["Trophic Ulcers"] || {
                             zones: [],
@@ -710,14 +820,32 @@ export default function ExamModule() {
                       />
                     )}
                   </div>
-                  <SinglePillField
-                    label="Web Space Fungal Infections"
-                    options={["Absent", "Present"]}
-                    value={exam.webSpaceFungal}
-                    onChange={(v) =>
-                      setExam({ webSpaceFungal: v as "Absent" | "Present" })
-                    }
-                  />
+                  <div>
+                    <SinglePillField
+                      label="Web Space Fungal Infections"
+                      options={["Absent", "Present"]}
+                      value={exam.webSpaceFungal}
+                      onChange={(v) =>
+                        setExam({ webSpaceFungal: v as "Absent" | "Present" })
+                      }
+                    />
+                    {exam.webSpaceFungal === "Present" && (
+                      <SiteFindingDetailStrip
+                        findingName="Web Space Fungal Infections"
+                        zoneOptions={WEB_SPACE_LOCATION_PILLS}
+                        placeholder="Location / notes"
+                        detail={
+                          exam.siteDetails["Web Space Fungal Infections"] || {
+                            zones: [],
+                            note: "",
+                          }
+                        }
+                        onChange={(next) =>
+                          updateSiteDetail("Web Space Fungal Infections", next)
+                        }
+                      />
+                    )}
+                  </div>
                 </div>
               </SubCard>
             </div>

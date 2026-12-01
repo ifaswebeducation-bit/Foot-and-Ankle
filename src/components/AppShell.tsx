@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useAppStore } from "@/lib/store";
 import { db } from "@/lib/db";
 import type { PatientCase } from "@/lib/types";
@@ -20,6 +20,7 @@ import ExamModule from "./exam/ExamModule";
 import ConsentModule from "./consent/ConsentModule";
 import PrintExam from "./print/PrintExam";
 import PrintConsent from "./print/PrintConsent";
+import PrintableBlankForm, { type BlankFormOptions } from "./PrintableBlankForm";
 import ExportShareMenu from "./ExportShareMenu";
 
 export default function AppShell() {
@@ -64,7 +65,31 @@ export default function AppShell() {
   }, [activeCase, activeCaseId, setActiveCaseId]);
 
   const handlePrint = useCallback(() => {
+    setPrintMode("filled");
     window.print();
+  }, []);
+
+  const [printMode, setPrintMode] = useState<"filled" | "blank">("filled");
+  const [showBlankPopover, setShowBlankPopover] = useState(false);
+  const [blankOptions, setBlankOptions] = useState<BlankFormOptions>({
+    includeExam: true,
+    includeDiabetic: false,
+    includeVas: false,
+    includeConsent: false,
+  });
+
+  useEffect(() => {
+    const onAfterPrint = () => setPrintMode("filled");
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => window.removeEventListener("afterprint", onAfterPrint);
+  }, []);
+
+  const handlePrintBlank = useCallback(() => {
+    setShowBlankPopover(false);
+    setPrintMode("blank");
+    setTimeout(() => {
+      window.print();
+    }, 50);
   }, []);
 
   if (!mounted) {
@@ -126,6 +151,99 @@ export default function AppShell() {
               <Printer className="h-4 w-4" />
               <span className="hidden sm:inline">Print</span>
             </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowBlankPopover((v) => !v)}
+                className="flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              >
+                <Printer className="h-4 w-4 text-gray-500" />
+                <span className="hidden md:inline">Print Blank Form</span>
+              </button>
+
+              {showBlankPopover && (
+                <div className="absolute right-0 z-50 mt-1.5 w-72 rounded-xl border border-gray-200 bg-white p-3 shadow-lg">
+                  <div className="mb-2 text-xs font-bold text-gray-900">
+                    Pen &amp; Paper Form Options
+                  </div>
+                  <div className="space-y-2 text-xs text-gray-700">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={blankOptions.includeExam}
+                        onChange={(e) =>
+                          setBlankOptions((o) => ({
+                            ...o,
+                            includeExam: e.target.checked,
+                          }))
+                        }
+                        className="rounded border-gray-300"
+                      />
+                      <span>Blank Foot &amp; Ankle Exam Sheet (2-Page A4)</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={blankOptions.includeDiabetic}
+                        onChange={(e) =>
+                          setBlankOptions((o) => ({
+                            ...o,
+                            includeDiabetic: e.target.checked,
+                          }))
+                        }
+                        className="rounded border-gray-300"
+                      />
+                      <span>Include Diabetic Foot / Ulcer Box</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={blankOptions.includeVas}
+                        onChange={(e) =>
+                          setBlankOptions((o) => ({
+                            ...o,
+                            includeVas: e.target.checked,
+                          }))
+                        }
+                        className="rounded border-gray-300"
+                      />
+                      <span>Include VAS (0–10) Pain Scale</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={blankOptions.includeConsent}
+                        onChange={(e) =>
+                          setBlankOptions((o) => ({
+                            ...o,
+                            includeConsent: e.target.checked,
+                          }))
+                        }
+                        className="rounded border-gray-300"
+                      />
+                      <span>Include Selected Consent Form(s) for Pen Signature</span>
+                    </label>
+                  </div>
+                  <div className="mt-3 flex justify-end gap-2 border-t pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowBlankPopover(false)}
+                      className="rounded-lg px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePrintBlank}
+                      className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                      Print Now
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -195,8 +313,14 @@ export default function AppShell() {
 
       {/* Print Templates (hidden on screen) */}
       <div id="pdf-print-root" className="hidden print:block">
-        <PrintExam />
-        <PrintConsent />
+        {printMode === "blank" ? (
+          <PrintableBlankForm options={blankOptions} />
+        ) : (
+          <>
+            <PrintExam />
+            <PrintConsent />
+          </>
+        )}
       </div>
 
       {/* Modals */}

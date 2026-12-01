@@ -103,6 +103,7 @@ export interface FootAnkleExamState {
   /* Inline detailing for Toe Deformities & Site-Specific Findings */
   toeDetails: Record<string, ToeDeformityDetail>;
   siteDetails: Record<string, SiteFindingDetail>;
+  othersNotes?: Record<string, string>;
 
   /* 3. Palpation & Vascular */
   localTempRise: "Absent" | "Present";
