@@ -1,12 +1,28 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { normalizeActiveCase, useAppStore } from "@/lib/store";
 import type { DiagnosisEntry, DiagnosisState, PatientCase } from "@/lib/types";
 import { createInitialExamState } from "@/data/footAnkleExamSchema";
-import { X, Trash2, Download, Upload, AlertTriangle } from "lucide-react";
+import {
+  downloadCasesCsv,
+  downloadCasesZip,
+  generateCasesZipBlob,
+} from "@/lib/batchExport";
+import { isFileShareSupported, MIME_ZIP, shareZipFile } from "@/lib/shareCase";
+import {
+  X,
+  Trash2,
+  Download,
+  Upload,
+  AlertTriangle,
+  FileSpreadsheet,
+  FolderArchive,
+  Share2,
+  Loader2,
+} from "lucide-react";
 
 export default function SavedCasesDrawer() {
   const {
@@ -14,6 +30,7 @@ export default function SavedCasesDrawer() {
     setShowSavedCases,
     loadCase,
     setClinicProfile,
+    clinicProfile,
   } = useAppStore();
   const cases =
     useLiveQuery(
@@ -26,6 +43,70 @@ export default function SavedCasesDrawer() {
     ) ?? [];
   const [showSettings, setShowSettings] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [batchProgress, setBatchProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
+
+  const canShareZip = useMemo(() => isFileShareSupported(MIME_ZIP), []);
+
+  const selectedCases = useMemo(
+    () => cases.filter((c) => c.id !== undefined && selectedIds.has(c.id)),
+    [cases, selectedIds],
+  );
+
+  const toggleSelect = useCallback((id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    const allIds = cases
+      .map((c) => c.id)
+      .filter((id): id is number => id !== undefined);
+    setSelectedIds((prev) =>
+      prev.size === allIds.length && allIds.length > 0
+        ? new Set()
+        : new Set(allIds),
+    );
+  }, [cases]);
+
+  const handleBatchZip = useCallback(async () => {
+    if (selectedCases.length === 0) return;
+    setBatchProgress({ current: 0, total: selectedCases.length });
+    try {
+      await downloadCasesZip(selectedCases, clinicProfile, (current, total) =>
+        setBatchProgress({ current, total }),
+      );
+    } finally {
+      setBatchProgress(null);
+    }
+  }, [selectedCases, clinicProfile]);
+
+  const handleBatchShareZip = useCallback(async () => {
+    if (selectedCases.length === 0) return;
+    setBatchProgress({ current: 0, total: selectedCases.length });
+    try {
+      const { blob, filename } = await generateCasesZipBlob(
+        selectedCases,
+        clinicProfile,
+        (current, total) => setBatchProgress({ current, total }),
+      );
+      await shareZipFile(blob, filename, selectedCases.length);
+    } finally {
+      setBatchProgress(null);
+    }
+  }, [selectedCases, clinicProfile]);
+
+  const handleBatchCsv = useCallback(() => {
+    if (selectedCases.length === 0) return;
+    downloadCasesCsv(selectedCases);
+  }, [selectedCases]);
 
   const handleLoadCase = useCallback(
     (c: PatientCase) => {
@@ -210,6 +291,75 @@ export default function SavedCasesDrawer() {
           </div>
         )}
 
+        <div className="border-b bg-gray-50 px-4 py-2 text-[11px] text-gray-600">
+          {cases.length} {cases.length === 1 ? "case" : "cases"} stored locally
+          on this device · Export ZIP or Backup JSON anytime
+        </div>
+
+        {cases.length > 0 && (
+          <div className="flex items-center justify-between border-b bg-white px-4 py-2">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-gray-700">
+              <input
+                type="checkbox"
+                checked={
+                  selectedIds.size > 0 && selectedIds.size === cases.length
+                }
+                onChange={toggleSelectAll}
+                className="h-4 w-4 rounded border-gray-300 text-blue-600"
+              />
+              Select All
+            </label>
+            {selectedIds.size > 0 && (
+              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                {selectedIds.size} selected
+              </span>
+            )}
+          </div>
+        )}
+
+        {selectedIds.size > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b bg-blue-50 px-4 py-2">
+            <button
+              type="button"
+              disabled={!!batchProgress}
+              onClick={handleBatchZip}
+              className="flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {batchProgress ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Exporting {batchProgress.current} of {batchProgress.total}...
+                </>
+              ) : (
+                <>
+                  <FolderArchive className="h-3.5 w-3.5" />
+                  Export ZIP (.docx)
+                </>
+              )}
+            </button>
+            {canShareZip && (
+              <button
+                type="button"
+                disabled={!!batchProgress}
+                onClick={handleBatchShareZip}
+                className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Share ZIP
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!!batchProgress}
+              onClick={handleBatchCsv}
+              className="flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-green-600" />
+              Audit (.csv)
+            </button>
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto">
           {cases.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-gray-400">
@@ -238,8 +388,17 @@ export default function SavedCasesDrawer() {
                 return (
                   <div
                     key={c.id}
-                    className="flex items-center justify-between px-4 py-3 hover:bg-gray-50"
+                    className="flex items-center gap-2.5 px-4 py-3 hover:bg-gray-50"
                   >
+                    {c.id !== undefined && (
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(c.id)}
+                        onChange={() => toggleSelect(c.id!)}
+                        className="h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600"
+                        aria-label={`Select ${name}`}
+                      />
+                    )}
                     <button
                       type="button"
                       onClick={() => handleLoadCase(c)}

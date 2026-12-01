@@ -20,6 +20,7 @@ import ExamModule from "./exam/ExamModule";
 import ConsentModule from "./consent/ConsentModule";
 import PrintExam from "./print/PrintExam";
 import PrintConsent from "./print/PrintConsent";
+import ExportShareMenu from "./ExportShareMenu";
 
 export default function AppShell() {
   const {
@@ -116,6 +117,7 @@ export default function AppShell() {
               <Save className="h-4 w-4" />
               {savedFeedback ? "✓ Saved" : "Save"}
             </button>
+            <ExportShareMenu />
             <button
               type="button"
               onClick={handlePrint}
@@ -192,8 +194,10 @@ export default function AppShell() {
       </footer>
 
       {/* Print Templates (hidden on screen) */}
-      <PrintExam />
-      <PrintConsent />
+      <div id="pdf-print-root" className="hidden print:block">
+        <PrintExam />
+        <PrintConsent />
+      </div>
 
       {/* Modals */}
       <ClinicSetupModal />
