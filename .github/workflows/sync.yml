@@ -1,10 +1,10 @@
 name: Sync from Source Repo
 
 on:
-  # Triggers immediately when Account A signals a commit
   repository_dispatch:
     types: [upstream_commit]
-  # Keeps the manual run button
+  schedule:
+    - cron: '0 0 * * *'
   workflow_dispatch:
 
 jobs:
@@ -25,7 +25,9 @@ jobs:
           git config --global user.email "action@github.com"
           git config --global url."https://github.com/".insteadOf git@github.com:
 
-          SOURCE_URL="https://git@github.com:drinderjeetsingh-svg/foot-ankle-clinic.git"
+          # Corrected HTTPS format: slash after github.com, no colon
+          SOURCE_URL="https://${SOURCE_TOKEN}@github.com/drinderjeetsingh-svg/foot-ankle-clinic.git"
+
           git remote add upstream "$SOURCE_URL" || git remote set-url upstream "$SOURCE_URL"
           git fetch upstream --prune
 
