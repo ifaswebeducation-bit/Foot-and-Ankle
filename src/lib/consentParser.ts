@@ -10,7 +10,7 @@ import type {
 
 /**
  * Unescape docx-to-markdown artifacts:
- * \. -> .  \( -> (  \) -> )  \- -> -  \_ -> _
+ * \. -> .  \( -> (  \) -> )  \- -> -  \_ -> _  \+ -> +
  */
 export function unescapeConsentText(text: string): string {
   return text
@@ -18,7 +18,8 @@ export function unescapeConsentText(text: string): string {
     .replace(/\\\(/g, "(")
     .replace(/\\\)/g, ")")
     .replace(/\\-/g, "-")
-    .replace(/\\_/g, "_");
+    .replace(/\\_/g, "_")
+    .replace(/\\\+/g, "+");
 }
 
 /**

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useAppStore } from "@/lib/store";
 import { generateClinicalSummary } from "@/lib/examSummary";
+import { getConsentByIdOrName } from "@/lib/consentData";
 import Letterhead, { PrintFooter } from "./Letterhead";
 
 export default function PrintExam() {
@@ -89,7 +90,9 @@ export default function PrintExam() {
             <div className="mt-1">
               <strong>Planned Surgery / Procedure:</strong>{" "}
               {[
-                ...activeCase.plannedSurgeries.selectedConsentIds,
+                ...activeCase.plannedSurgeries.selectedConsentIds.map(
+                  (id) => getConsentByIdOrName(id)?.procedureName || id,
+                ),
                 ...(activeCase.plannedSurgeries.hasOthers
                   ? activeCase.plannedSurgeries.customSurgeryNames
                   : []),

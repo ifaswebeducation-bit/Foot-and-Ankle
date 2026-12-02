@@ -700,7 +700,14 @@ export const useAppStore = create<AppState>((set, get) => ({
         }
       }
 
+      const nextActiveConsentId = nextConsents.some(
+        (c) => c.id === s.activeConsentId,
+      )
+        ? s.activeConsentId
+        : nextConsents[0]?.id || "";
+
       return {
+        activeConsentId: nextActiveConsentId,
         activeCase: {
           ...s.activeCase,
           plannedSurgeries: {

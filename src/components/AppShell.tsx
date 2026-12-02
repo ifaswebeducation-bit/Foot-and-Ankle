@@ -47,22 +47,35 @@ export default function AppShell() {
   );
   const [savedFeedback, setSavedFeedback] = useState(false);
 
+  const [printMode, setPrintMode] = useState<"filled" | "blank">("filled");
+  const [showBlankPopover, setShowBlankPopover] = useState(false);
+  const [blankOptions, setBlankOptions] = useState<BlankFormOptions>({
+    includeExam: true,
+    includeDiabetic: false,
+    includeVas: false,
+    includeConsent: false,
+  });
+
   const handleSave = useCallback(async () => {
     const now = new Date().toISOString();
-    const caseData: Omit<PatientCase, "id"> = {
-      createdAt: now,
+    const casePayload = {
       updatedAt: now,
       patient: activeCase.patient,
       exam: activeCase.exam,
       modules: activeCase.modules,
       diagnosis: activeCase.diagnosis,
+      plannedSurgeries: activeCase.plannedSurgeries,
+      investigations: activeCase.investigations,
       consents: activeCase.consents,
     };
 
     if (activeCaseId) {
-      await db.cases.update(activeCaseId, { ...caseData, updatedAt: now });
+      await db.cases.update(activeCaseId, casePayload);
     } else {
-      const id = await db.cases.add(caseData as PatientCase);
+      const id = await db.cases.add({
+        ...casePayload,
+        createdAt: now,
+      } as PatientCase);
       setActiveCaseId(id as number);
     }
 
@@ -72,17 +85,10 @@ export default function AppShell() {
 
   const handlePrint = useCallback(() => {
     setPrintMode("filled");
-    window.print();
+    setTimeout(() => {
+      window.print();
+    }, 50);
   }, []);
-
-  const [printMode, setPrintMode] = useState<"filled" | "blank">("filled");
-  const [showBlankPopover, setShowBlankPopover] = useState(false);
-  const [blankOptions, setBlankOptions] = useState<BlankFormOptions>({
-    includeExam: true,
-    includeDiabetic: false,
-    includeVas: false,
-    includeConsent: false,
-  });
 
   useEffect(() => {
     try {

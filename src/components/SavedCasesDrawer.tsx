@@ -32,15 +32,15 @@ export default function SavedCasesDrawer() {
     setClinicProfile,
     clinicProfile,
   } = useAppStore();
-  const cases =
-    useLiveQuery(
-      () =>
-        showSavedCases
-          ? db.cases.orderBy("updatedAt").reverse().toArray()
-          : Promise.resolve([] as PatientCase[]),
-      [showSavedCases],
-      [],
-    ) ?? [];
+  const rawCases = useLiveQuery(
+    () =>
+      showSavedCases
+        ? db.cases.orderBy("updatedAt").reverse().toArray()
+        : Promise.resolve([] as PatientCase[]),
+    [showSavedCases],
+    [],
+  );
+  const cases = useMemo(() => rawCases ?? [], [rawCases]);
   const [showSettings, setShowSettings] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());

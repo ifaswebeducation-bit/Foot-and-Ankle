@@ -4,6 +4,7 @@ import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { normalizeActiveCase } from "./store";
 import { buildCaseFilename, generateCaseDocxBlob } from "./exportDocx";
+import { computeIfasSummary } from "../data/footAnkleExamSchema";
 import type { ClinicProfile, PatientCase } from "./types";
 
 function escapeCsvCell(value: string | number | boolean | undefined | null): string {
@@ -86,23 +87,51 @@ export function downloadCasesCsv(selectedCases: PatientCase[]): string {
       .join("; ");
 
     const scoresEnabled = c.modules?.scores?.enabled;
+    const isBilateral = c.patient.side === "Bilateral";
     const sideKey = c.patient.side === "Left" ? "left" : "right";
-    const vasVal = scoresEnabled
-      ? (c.modules.scores.vas?.[sideKey] ??
-        c.modules.scores.vas?.left ??
-        c.modules.scores.vas?.right)
-      : null;
-    const vas = typeof vasVal === "number" ? vasVal : "";
 
-    const ifasAnswers = scoresEnabled
-      ? Object.values(c.modules.scores.ifas?.[sideKey]?.answers || {})
-      : [];
-    const ifasRaw =
-      ifasAnswers.length > 0
-        ? ifasAnswers.reduce((sum, v) => sum + v, 0)
-        : "";
-    const ifasTotal =
-      typeof ifasRaw === "number" ? Math.round((ifasRaw / 68) * 100) : "";
+    const formatSideNum = (val: number | null | undefined) =>
+      typeof val === "number" ? String(val) : "";
+
+    let vas: string | number = "";
+    if (scoresEnabled) {
+      if (isBilateral) {
+        const l = formatSideNum(c.modules.scores.vas?.left);
+        const r = formatSideNum(c.modules.scores.vas?.right);
+        if (l || r) vas = `L: ${l || "—"} | R: ${r || "—"}`;
+      } else {
+        const vasVal = c.modules.scores.vas?.[sideKey];
+        if (typeof vasVal === "number") vas = vasVal;
+      }
+    }
+
+    const calcIfas = (answers: Record<number, number> | undefined) => {
+      if (!answers || Object.keys(answers).length === 0) return null;
+      const { rawScore, ifasScore } = computeIfasSummary(answers);
+      return {
+        raw: rawScore,
+        norm: ifasScore,
+      };
+    };
+
+    let ifasRaw: string | number = "";
+    let ifasTotal: string | number = "";
+    if (scoresEnabled) {
+      if (isBilateral) {
+        const l = calcIfas(c.modules.scores.ifas?.left?.answers);
+        const r = calcIfas(c.modules.scores.ifas?.right?.answers);
+        if (l || r) {
+          ifasRaw = `L: ${l ? l.raw : "—"} | R: ${r ? r.raw : "—"}`;
+          ifasTotal = `L: ${l ? l.norm : "—"} | R: ${r ? r.norm : "—"}`;
+        }
+      } else {
+        const res = calcIfas(c.modules.scores.ifas?.[sideKey]?.answers);
+        if (res) {
+          ifasRaw = res.raw;
+          ifasTotal = res.norm;
+        }
+      }
+    }
 
     const ulcerPresent =
       c.modules?.diabeticFoot?.enabled &&

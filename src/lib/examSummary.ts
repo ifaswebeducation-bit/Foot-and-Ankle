@@ -12,6 +12,7 @@ import {
   SPECIAL_TEST_GROUPS,
   computeIfasSummary,
 } from "@/data/footAnkleExamSchema";
+import { getConsentByIdOrName } from "./consentData";
 
 function formatSideVal<T extends string | number>(
   side: Side,
@@ -400,7 +401,8 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
     lines.push("");
     lines.push("PLANNED SURGERY / PROCEDURE:");
     plannedSurgeries.selectedConsentIds.forEach((id) => {
-      lines.push(`  • ${id}`);
+      const name = getConsentByIdOrName(id)?.procedureName || id;
+      lines.push(`  • ${name}`);
     });
     if (plannedSurgeries.hasOthers && plannedSurgeries.customSurgeryNames.length > 0) {
       plannedSurgeries.customSurgeryNames.forEach((name) => {
@@ -409,12 +411,21 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
     }
   }
 
+  const hasCtOrder = investigations?.orders.some((o) => o.modality === "ct");
+  const hasMriOrder = investigations?.orders.some((o) => o.modality === "mri");
+  const hasStandaloneCt =
+    !hasCtOrder &&
+    Boolean(investigations?.ctTags.length || investigations?.ctNote.trim());
+  const hasStandaloneMri = !hasMriOrder && Boolean(investigations?.mriNote.trim());
+
   if (
     investigations &&
     (investigations.orders.length > 0 ||
       investigations.xrayAnkleOther.trim() ||
       investigations.xrayFootOther.trim() ||
-      investigations.otherInvestigations.trim())
+      investigations.otherInvestigations.trim() ||
+      hasStandaloneCt ||
+      hasStandaloneMri)
   ) {
     lines.push("");
     lines.push("INVESTIGATIONS ORDERED:");
@@ -444,6 +455,16 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
         `  • ${o.studyName} (${o.laterality})${extras.length > 0 ? ` — ${extras.join(" | ")}` : ""}`,
       );
     });
+    if (hasStandaloneCt) {
+      const ctParts = [
+        ...(investigations.ctTags.length > 0 ? [investigations.ctTags.join(", ")] : []),
+        ...(investigations.ctNote.trim() ? [investigations.ctNote.trim()] : []),
+      ];
+      lines.push(`  • CT Scan Notes: ${ctParts.join(" | ")}`);
+    }
+    if (hasStandaloneMri) {
+      lines.push(`  • MRI Notes: ${investigations.mriNote.trim()}`);
+    }
     if (investigations.xrayAnkleOther.trim()) {
       lines.push(`  • Other Ankle X-Ray: ${investigations.xrayAnkleOther.trim()}`);
     }

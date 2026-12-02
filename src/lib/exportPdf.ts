@@ -7,6 +7,60 @@ import type { PatientInfo } from "./types";
 const A4_WIDTH_MM = 210;
 const A4_HEIGHT_MM = 297;
 
+const UNSUPPORTED_COLOR_FN = /\b(oklch|oklab|lab|lch)\(/i;
+
+function normalizeColorToRgb(
+  ctx: CanvasRenderingContext2D | null,
+  value: string,
+): string {
+  if (!ctx || !UNSUPPORTED_COLOR_FN.test(value)) return value;
+  ctx.fillStyle = "#000000";
+  ctx.fillStyle = value;
+  return ctx.fillStyle;
+}
+
+function sanitizeClonedColorsForHtml2Canvas(
+  clonedDoc: Document,
+  clonedRoot: HTMLElement,
+): void {
+  const win = clonedDoc.defaultView;
+  if (!win) return;
+
+  const probe = clonedDoc.createElement("canvas");
+  probe.width = 1;
+  probe.height = 1;
+  const ctx = probe.getContext("2d");
+
+  const colorProps = [
+    "color",
+    "backgroundColor",
+    "borderTopColor",
+    "borderRightColor",
+    "borderBottomColor",
+    "borderLeftColor",
+    "outlineColor",
+    "textDecorationColor",
+  ] as const;
+
+  const elements = [
+    clonedRoot,
+    ...Array.from(clonedRoot.querySelectorAll<HTMLElement>("*")),
+  ];
+
+  for (const el of elements) {
+    const cs = win.getComputedStyle(el);
+    for (const prop of colorProps) {
+      const val = cs[prop];
+      if (val && UNSUPPORTED_COLOR_FN.test(val)) {
+        el.style[prop] = normalizeColorToRgb(ctx, val);
+      }
+    }
+    if (cs.boxShadow && UNSUPPORTED_COLOR_FN.test(cs.boxShadow)) {
+      el.style.boxShadow = "none";
+    }
+  }
+}
+
 export async function generateCasePdfBlob(): Promise<Blob> {
   if (typeof window === "undefined" || typeof document === "undefined") {
     throw new Error("PDF export is only available in the browser.");
@@ -61,6 +115,9 @@ export async function generateCasePdfBlob(): Promise<Blob> {
         useCORS: true,
         backgroundColor: "#ffffff",
         logging: false,
+        onclone: (clonedDoc, clonedEl) => {
+          sanitizeClonedColorsForHtml2Canvas(clonedDoc, clonedEl);
+        },
       });
 
       const imgData = canvas.toDataURL("image/jpeg", 0.95);
