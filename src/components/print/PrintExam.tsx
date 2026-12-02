@@ -20,6 +20,14 @@ export default function PrintExam() {
     diagnosis.finalList.length > 0 ||
     diagnosis.notes.trim().length > 0;
 
+  const { investigations } = activeCase;
+  const hasCtOrder = investigations.orders.some((o) => o.modality === "ct");
+  const hasMriOrder = investigations.orders.some((o) => o.modality === "mri");
+  const hasStandaloneCt =
+    !hasCtOrder &&
+    Boolean(investigations.ctTags.length || investigations.ctNote.trim());
+  const hasStandaloneMri = !hasMriOrder && Boolean(investigations.mriNote.trim());
+
   return (
     <div className="hidden print:block print-page">
       <Letterhead />
@@ -99,30 +107,68 @@ export default function PrintExam() {
               ].join(", ")}
             </div>
           )}
-          {(activeCase.investigations.orders.length > 0 ||
-            activeCase.investigations.xrayAnkleOther.trim() ||
-            activeCase.investigations.xrayFootOther.trim() ||
-            activeCase.investigations.otherInvestigations.trim()) && (
+          {(investigations.orders.length > 0 ||
+            investigations.xrayAnkleOther.trim() ||
+            investigations.xrayFootOther.trim() ||
+            investigations.otherInvestigations.trim() ||
+            hasStandaloneCt ||
+            hasStandaloneMri) && (
             <div className="mt-1">
               <strong>Investigations Ordered:</strong>
               <ul className="list-disc pl-5 mt-0.5">
-                {activeCase.investigations.orders.map((o) => (
-                  <li key={o.id}>
-                    {o.studyName} ({o.laterality})
-                    {o.usgSpecificAreas && o.usgSpecificAreas.length > 0
-                      ? ` — ${o.usgSpecificAreas.join(", ")}`
-                      : ""}
-                    {o.usgCustomArea?.trim() ? ` (${o.usgCustomArea.trim()})` : ""}
+                {investigations.orders.map((o) => {
+                  const extras: string[] = [];
+                  if (o.modality === "ct") {
+                    if (investigations.ctTags.length > 0) {
+                      extras.push(investigations.ctTags.join(", "));
+                    }
+                    if (investigations.ctNote.trim()) {
+                      extras.push(investigations.ctNote.trim());
+                    }
+                  }
+                  if (o.modality === "mri" && investigations.mriNote.trim()) {
+                    extras.push(investigations.mriNote.trim());
+                  }
+                  if (o.modality === "usg") {
+                    const areas = [
+                      ...(o.usgSpecificAreas || []),
+                      ...(o.usgCustomArea?.trim() ? [o.usgCustomArea.trim()] : []),
+                    ];
+                    if (areas.length > 0) {
+                      extras.push(`Area: ${areas.join(", ")}`);
+                    }
+                  }
+                  return (
+                    <li key={o.id}>
+                      {o.studyName} ({o.laterality})
+                      {extras.length > 0 ? ` — ${extras.join(" | ")}` : ""}
+                    </li>
+                  );
+                })}
+                {hasStandaloneCt && (
+                  <li>
+                    CT Scan Notes:{" "}
+                    {[
+                      ...(investigations.ctTags.length > 0
+                        ? [investigations.ctTags.join(", ")]
+                        : []),
+                      ...(investigations.ctNote.trim()
+                        ? [investigations.ctNote.trim()]
+                        : []),
+                    ].join(" | ")}
                   </li>
-                ))}
-                {activeCase.investigations.xrayAnkleOther.trim() && (
-                  <li>Other Ankle X-Ray: {activeCase.investigations.xrayAnkleOther.trim()}</li>
                 )}
-                {activeCase.investigations.xrayFootOther.trim() && (
-                  <li>Other Foot X-Ray: {activeCase.investigations.xrayFootOther.trim()}</li>
+                {hasStandaloneMri && (
+                  <li>MRI Notes: {investigations.mriNote.trim()}</li>
                 )}
-                {activeCase.investigations.otherInvestigations.trim() && (
-                  <li>Other: {activeCase.investigations.otherInvestigations.trim()}</li>
+                {investigations.xrayAnkleOther.trim() && (
+                  <li>Other Ankle X-Ray: {investigations.xrayAnkleOther.trim()}</li>
+                )}
+                {investigations.xrayFootOther.trim() && (
+                  <li>Other Foot X-Ray: {investigations.xrayFootOther.trim()}</li>
+                )}
+                {investigations.otherInvestigations.trim() && (
+                  <li>Other: {investigations.otherInvestigations.trim()}</li>
                 )}
               </ul>
             </div>
