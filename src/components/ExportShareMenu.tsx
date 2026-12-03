@@ -9,6 +9,7 @@ import {
   Mail,
   Loader2,
 } from "lucide-react";
+import { saveAs } from "file-saver";
 import { useAppStore } from "@/lib/store";
 import {
   buildCaseFilename,
@@ -31,6 +32,17 @@ export default function ExportShareMenu() {
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  // PDF rendering takes seconds; the browser only allows navigator.share()
+  // shortly after a tap, so render ahead of time while the menu is open.
+  const pdfPrefetch = useRef<Promise<Blob> | null>(null);
+
+  const toggleMenu = () => {
+    if (!open) {
+      pdfPrefetch.current = generateCasePdfBlob();
+      pdfPrefetch.current.catch(() => {});
+    }
+    setOpen((v) => !v);
+  };
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -82,7 +94,7 @@ export default function ExportShareMenu() {
       const filename = buildCaseFilename(activeCase.patient, format);
       const blob =
         format === "pdf"
-          ? await generateCasePdfBlob()
+          ? await (pdfPrefetch.current ?? generateCasePdfBlob())
           : await generateCaseDocxBlob(activeCase, clinicProfile);
       const mime = format === "pdf" ? MIME_PDF : MIME_DOCX;
 
@@ -95,7 +107,11 @@ export default function ExportShareMenu() {
       );
       if (!res.shared) {
         // Fallback to Smart Email flow: download PDF + open mailto
-        await downloadCasePdf(activeCase.patient);
+        if (format === "pdf") {
+          saveAs(blob, filename);
+        } else {
+          await downloadCasePdf(activeCase.patient);
+        }
         showToast("PDF downloaded — attach it to the email window");
         openSmartEmail("mailto", activeCase, clinicProfile);
       }
@@ -127,7 +143,7 @@ export default function ExportShareMenu() {
       <button
         type="button"
         disabled={!!busyLabel}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleMenu}
         className="flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
       >
         {busyLabel ? (

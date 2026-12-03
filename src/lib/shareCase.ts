@@ -124,7 +124,10 @@ export async function shareCaseFile(
     if (err instanceof Error && err.name === "AbortError") {
       return { shared: true };
     }
-    throw err;
+    // e.g. NotAllowedError when the tap's user activation has expired:
+    // let the caller fall back to download + email instead of failing.
+    console.warn("navigator.share failed", err);
+    return { shared: false };
   }
 }
 
