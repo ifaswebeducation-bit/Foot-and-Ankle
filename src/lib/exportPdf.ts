@@ -14,9 +14,14 @@ function normalizeColorToRgb(
   value: string,
 ): string {
   if (!ctx || !UNSUPPORTED_COLOR_FN.test(value)) return value;
+  // Modern Chrome keeps lab()/oklch() in ctx.fillStyle's serialization, so
+  // paint a pixel and read it back to get a real sRGB value instead.
+  ctx.clearRect(0, 0, 1, 1);
   ctx.fillStyle = "#000000";
   ctx.fillStyle = value;
-  return ctx.fillStyle;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+  return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
 }
 
 function sanitizeClonedColorsForHtml2Canvas(
@@ -29,7 +34,7 @@ function sanitizeClonedColorsForHtml2Canvas(
   const probe = clonedDoc.createElement("canvas");
   probe.width = 1;
   probe.height = 1;
-  const ctx = probe.getContext("2d");
+  const ctx = probe.getContext("2d", { willReadFrequently: true });
 
   const colorProps = [
     "color",
