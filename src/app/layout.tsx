@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import {
   Inter,
+  Noto_Sans_Bengali,
   Noto_Sans_Devanagari,
   Noto_Sans_Gujarati,
   Noto_Sans_Gurmukhi,
@@ -13,6 +14,12 @@ import "./globals.css";
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+});
+
+const notoBengali = Noto_Sans_Bengali({
+  variable: "--font-noto-bengali",
+  subsets: ["bengali"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const notoDevanagari = Noto_Sans_Devanagari({
@@ -79,6 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     notoTamil.variable,
     notoMalayalam.variable,
     notoKannada.variable,
+    notoBengali.variable,
   ].join(" ");
 
   return (

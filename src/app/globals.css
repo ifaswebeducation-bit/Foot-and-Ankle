@@ -68,6 +68,9 @@ body {
 .font-lang-mr {
   font-family: var(--font-noto-devanagari), var(--font-inter), sans-serif;
 }
+.font-lang-bn {
+  font-family: var(--font-noto-bengali), var(--font-inter), sans-serif;
+}
 .font-lang-kn {
   font-family: var(--font-noto-kannada), var(--font-inter), sans-serif;
 }

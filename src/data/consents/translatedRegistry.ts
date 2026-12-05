@@ -222,10 +222,41 @@ import mr_ttc_fusion from "./mr/TTC Fusion.json";
 import mr_talus_malunion from "./mr/Talus malunion.json";
 import mr_tendon_transfer_surgery from "./mr/Tendon Transfer Surgery.json";
 import mr_triple_arthrodesis from "./mr/Triple arthrodesis.json";
+import bn_achilles_lengthening from "./bn/Achilles lengthening.json";
+import bn_achilles_tendon_repair from "./bn/Achilles tendon repair.json";
+import bn_ankle_arthroplasty from "./bn/Ankle arthroplasty.json";
+import bn_ankle_arthroscopy from "./bn/Ankle arthroscopy.json";
+import bn_ankle_fusion from "./bn/Ankle fusion.json";
+import bn_blair_fusion from "./bn/Blair fusion.json";
+import bn_brostr_m_procedure from "./bn/Broström procedure.json";
+import bn_calcaneum_malunion from "./bn/Calcaneum malunion.json";
+import bn_calcaneus_osteotomy from "./bn/Calcaneus osteotomy.json";
+import bn_cavovarus_reconstruction from "./bn/Cavovarus reconstruction.json";
+import bn_flatfoot_reconstruction from "./bn/Flatfoot reconstruction.json";
+import bn_gastrocnemius_recession from "./bn/Gastrocnemius Recession.json";
+import bn_hallux_valgus_varus from "./bn/Hallux valgus_varus.json";
+import bn_ilizarov_deformity_correction from "./bn/Ilizarov deformity correction.json";
+import bn_lisfranc_fusion from "./bn/Lisfranc fusion.json";
+import bn_mortons_neuroma_excision from "./bn/Mortons Neuroma Excision.json";
+import bn_oats_cartilage_procedure_for_osteochondral_defects from "./bn/OATS_Cartilage Procedure for Osteochondral Defects.json";
+import bn_orif_calcaneus_fracture from "./bn/ORIF Calcaneus Fracture.json";
+import bn_orif_malleolar_chaput_fracture from "./bn/ORIF Malleolar_Chaput Fracture.json";
+import bn_orif_metatarsal_phalangeal_fractures from "./bn/ORIF Metatarsal_Phalangeal Fractures.json";
+import bn_orif_midfoot_injury from "./bn/ORIF Midfoot Injury.json";
+import bn_orif_pilon_fracture from "./bn/ORIF Pilon Fracture.json";
+import bn_orif_talus_fracture from "./bn/ORIF Talus Fracture.json";
+import bn_peroneal_tendon_dislocation from "./bn/Peroneal Tendon Dislocation.json";
+import bn_plantar_fascia_release from "./bn/Plantar Fascia Release.json";
+import bn_soft_tissue_procedures_skin_grafts_flaps from "./bn/Soft Tissue Procedures_Skin Grafts_Flaps.json";
+import bn_subtalar_fusion from "./bn/Subtalar fusion.json";
+import bn_ttc_fusion from "./bn/TTC Fusion.json";
+import bn_talus_malunion from "./bn/Talus malunion.json";
+import bn_tendon_transfer_surgery from "./bn/Tendon Transfer Surgery.json";
+import bn_triple_arthrodesis from "./bn/Triple arthrodesis.json";
 
 /**
  * Static registry of pre-translated consent JSON files.
- * Populated for hi, gu, pa, ta, ml, kn and mr; extensible for additional languages.
+ * Populated for hi, gu, pa, ta, ml, kn, mr and bn; extensible for additional languages.
  */
 export const TRANSLATED_CONSENTS: Partial<
   Record<Exclude<ConsentLanguage, "en">, Record<string, ConsentRawFile>>
@@ -502,6 +533,45 @@ export const TRANSLATED_CONSENTS: Partial<
     "talus-malunion": mr_talus_malunion as ConsentRawFile,
     "tendon-transfer-surgery": mr_tendon_transfer_surgery as ConsentRawFile,
     "triple-arthrodesis": mr_triple_arthrodesis as ConsentRawFile,
+  },
+  bn: {
+    "achilles-lengthening": bn_achilles_lengthening as ConsentRawFile,
+    "achilles-tendon-repair": bn_achilles_tendon_repair as ConsentRawFile,
+    "ankle-arthroplasty": bn_ankle_arthroplasty as ConsentRawFile,
+    "ankle-arthroscopy": bn_ankle_arthroscopy as ConsentRawFile,
+    "ankle-fusion": bn_ankle_fusion as ConsentRawFile,
+    "blair-fusion": bn_blair_fusion as ConsentRawFile,
+    "brostr-m-procedure": bn_brostr_m_procedure as ConsentRawFile,
+    "calcaneum-malunion": bn_calcaneum_malunion as ConsentRawFile,
+    "calcaneus-osteotomy": bn_calcaneus_osteotomy as ConsentRawFile,
+    "cavovarus-reconstruction": bn_cavovarus_reconstruction as ConsentRawFile,
+    "flatfoot-reconstruction": bn_flatfoot_reconstruction as ConsentRawFile,
+    "gastrocnemius-recession": bn_gastrocnemius_recession as ConsentRawFile,
+    "hallux-valgus-varus": bn_hallux_valgus_varus as ConsentRawFile,
+    "ilizarov-deformity-correction":
+      bn_ilizarov_deformity_correction as ConsentRawFile,
+    "lisfranc-fusion": bn_lisfranc_fusion as ConsentRawFile,
+    "mortons-neuroma-excision": bn_mortons_neuroma_excision as ConsentRawFile,
+    "oats-cartilage-procedure-for-osteochondral-defects":
+      bn_oats_cartilage_procedure_for_osteochondral_defects as ConsentRawFile,
+    "orif-calcaneus-fracture": bn_orif_calcaneus_fracture as ConsentRawFile,
+    "orif-malleolar-chaput-fracture":
+      bn_orif_malleolar_chaput_fracture as ConsentRawFile,
+    "orif-metatarsal-phalangeal-fractures":
+      bn_orif_metatarsal_phalangeal_fractures as ConsentRawFile,
+    "orif-midfoot-injury": bn_orif_midfoot_injury as ConsentRawFile,
+    "orif-pilon-fracture": bn_orif_pilon_fracture as ConsentRawFile,
+    "orif-talus-fracture": bn_orif_talus_fracture as ConsentRawFile,
+    "peroneal-tendon-dislocation":
+      bn_peroneal_tendon_dislocation as ConsentRawFile,
+    "plantar-fascia-release": bn_plantar_fascia_release as ConsentRawFile,
+    "soft-tissue-procedures-skin-grafts-flaps":
+      bn_soft_tissue_procedures_skin_grafts_flaps as ConsentRawFile,
+    "subtalar-fusion": bn_subtalar_fusion as ConsentRawFile,
+    "ttc-fusion": bn_ttc_fusion as ConsentRawFile,
+    "talus-malunion": bn_talus_malunion as ConsentRawFile,
+    "tendon-transfer-surgery": bn_tendon_transfer_surgery as ConsentRawFile,
+    "triple-arthrodesis": bn_triple_arthrodesis as ConsentRawFile,
   },
 
 };

@@ -16,7 +16,7 @@ export interface ClinicProfile {
 
 export type Side = "Left" | "Right" | "Bilateral";
 export type Sex = "Male" | "Female" | "Other" | "";
-export type ConsentLanguage = "en" | "hi" | "gu" | "pa" | "ta" | "ml" | "kn" | "mr";
+export type ConsentLanguage = "en" | "hi" | "gu" | "pa" | "ta" | "ml" | "kn" | "mr" | "bn";
 
 export interface PatientInfo {
   name: string;
