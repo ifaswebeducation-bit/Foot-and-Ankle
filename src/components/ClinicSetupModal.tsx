@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { liveQuery } from "dexie";
 import { db } from "@/lib/db";
 import type { ClinicProfile } from "@/lib/types";
 import { useAppStore } from "@/lib/store";
@@ -24,29 +25,40 @@ export default function ClinicSetupModal() {
     useState<Omit<ClinicProfile, "id">>(emptyProfile);
   const [isFirstLaunch, setIsFirstLaunch] = useState(false);
 
+  // Live subscription: a profile saved in another tab shows up here immediately,
+  // and first-launch detection runs only once.
   useEffect(() => {
-    db.clinicProfile.toArray().then((profiles) => {
-      if (profiles.length > 0) {
-        const { id: _, ...rest } = profiles[0];
-        void _;
-        setProfile(rest);
-        setClinicProfile(profiles[0]);
-      } else {
-        setIsFirstLaunch(true);
-        setShowClinicSetup(true);
-      }
+    let first = true;
+    const sub = liveQuery(() => db.clinicProfile.toArray()).subscribe({
+      next: (profiles) => {
+        if (profiles.length > 0) {
+          setClinicProfile(profiles[0]);
+          if (first) {
+            const { id: _, ...rest } = profiles[0];
+            void _;
+            setProfile(rest);
+          }
+        } else if (first) {
+          setIsFirstLaunch(true);
+          setShowClinicSetup(true);
+        }
+        first = false;
+      },
+      error: () => {},
     });
+    return () => sub.unsubscribe();
   }, [setShowClinicSetup, setClinicProfile]);
 
   const handleSave = useCallback(async () => {
-    const existing = await db.clinicProfile.toArray();
-    let savedId: number;
-    if (existing.length > 0 && existing[0].id !== undefined) {
-      await db.clinicProfile.update(existing[0].id, profile);
-      savedId = existing[0].id;
-    } else {
-      savedId = (await db.clinicProfile.add(profile as ClinicProfile)) as number;
-    }
+    // One transaction so two tabs saving at once can never create duplicate profiles.
+    const savedId = await db.transaction("rw", db.clinicProfile, async () => {
+      const existing = await db.clinicProfile.toArray();
+      if (existing.length > 0 && existing[0].id !== undefined) {
+        await db.clinicProfile.update(existing[0].id, profile);
+        return existing[0].id;
+      }
+      return (await db.clinicProfile.add(profile as ClinicProfile)) as number;
+    });
     setClinicProfile({ ...profile, id: savedId });
     setShowClinicSetup(false);
     setIsFirstLaunch(false);

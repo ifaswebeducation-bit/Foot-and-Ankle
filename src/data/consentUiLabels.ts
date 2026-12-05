@@ -12,6 +12,7 @@ export const CONSENT_LANGUAGES: {
   { code: "ta", nativeLabel: "தமிழ்", englishName: "Tamil" },
   { code: "ml", nativeLabel: "മലയാളം", englishName: "Malayalam" },
   { code: "kn", nativeLabel: "ಕನ್ನಡ", englishName: "Kannada" },
+  { code: "mr", nativeLabel: "मराठी", englishName: "Marathi" },
 ];
 
 export interface ConsentUiLabels {
@@ -142,6 +143,22 @@ export const CONSENT_UI_LABELS: Record<ConsentLanguage, ConsentUiLabels> = {
     witness: "ಸಾಕ್ಷಿ",
     operatingSurgeon: "ಶಸ್ತ್ರಚಿಕಿತ್ಸಕರು",
     consentForm: "ಸಮ್ಮತಿ ಪತ್ರ",
+    pendingTranslationNotice: "Translation pending — run translation script",
+  },
+  mr: {
+    patientName: "रुग्णाचे नाव",
+    ageSex: "वय / लिंग",
+    crNumber: "सीआर क्रमांक",
+    side: "बाजू (Side)",
+    diagnosis: "निदान (Diagnosis)",
+    surgeonsName: "शल्यचिकित्सकांचे नाव",
+    witnessName: "साक्षीदाराचे नाव",
+    signature: "सही",
+    date: "दिनांक",
+    patientGuardian: "रुग्ण / पालक",
+    witness: "साक्षीदार",
+    operatingSurgeon: "ऑपरेटिंग सर्जन",
+    consentForm: "संमतीपत्र",
     pendingTranslationNotice: "Translation pending — run translation script",
   },
 };

@@ -12,6 +12,7 @@ export const EXAM_SECTIONS = [
   { id: "neurology", label: "6. Neurology" },
   { id: "special-tests", label: "7. Special Tests" },
   { id: "diagnosis-plan", label: "8. Diagnosis & Plan" },
+  { id: "surgical-consent", label: "9. Surgical Consent" },
 ] as const;
 
 export const FOOTWEAR_MODIFICATION_OPTIONS = [

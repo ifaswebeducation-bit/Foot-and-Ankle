@@ -42,6 +42,8 @@ export default function ConsentModule() {
   const { patient, diagnosis, consents, plannedSurgeries } = activeCase;
   const [searchQuery, setSearchQuery] = useState("");
   const [syncedFeedback, setSyncedFeedback] = useState(false);
+  // Phones/tablets (<lg): procedure list is a collapsible picker so the consent text gets the screen.
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const activeConsent =
     consents.find((c) => c.id === activeConsentId) || consents[0];
@@ -94,6 +96,7 @@ export default function ConsentModule() {
       consentTemplateId: proc.id,
       procedureName: proc.procedureName,
     });
+    setPickerOpen(false);
   };
 
   const handleSyncAllSignatures = () => {
@@ -104,9 +107,29 @@ export default function ConsentModule() {
   };
 
   return (
-    <div className="flex flex-1 flex-col lg:flex-row overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
       {/* Procedure Selector Sidebar */}
-      <aside className="shrink-0 border-b bg-white lg:w-68 lg:border-b-0 lg:border-r">
+      <aside className="shrink-0 border-b bg-white lg:flex lg:w-72 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-80">
+        <button
+          type="button"
+          onClick={() => setPickerOpen((v) => !v)}
+          className="flex min-h-[48px] w-full items-center justify-between gap-2 px-3 text-left text-sm font-semibold text-gray-800 lg:hidden"
+          aria-expanded={pickerOpen}
+        >
+          <span className="min-w-0 truncate">
+            {activeConsent?.procedureName
+              ? `Procedure: ${activeConsent.procedureName}`
+              : "Choose procedure…"}
+          </span>
+          <span className="shrink-0 text-xs font-medium text-blue-600">
+            {pickerOpen ? "Close" : "Change"}
+          </span>
+        </button>
+        <div
+          className={`${
+            pickerOpen || !activeConsent?.consentTemplateId ? "block" : "hidden"
+          } lg:block`}
+        >
         {plannedSurgeries.hasOthers &&
           plannedSurgeries.customSurgeryNames.length > 0 && (
             <div className="m-3 mb-0 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
@@ -124,10 +147,10 @@ export default function ConsentModule() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search 31 procedures..."
-              className="w-full rounded-lg border border-gray-300 py-1.5 pl-8 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-gray-300 py-1.5 pl-8 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none lg:min-h-0"
             />
           </div>
-          <div className="max-h-44 overflow-y-auto lg:max-h-[calc(100vh-260px)]">
+          <div className="max-h-[45dvh] overflow-y-auto lg:max-h-none">
             {filtered.map((c) => {
               const isSelected =
                 activeConsent?.consentTemplateId === c.id ||
@@ -137,7 +160,7 @@ export default function ConsentModule() {
                   key={c.id}
                   type="button"
                   onClick={() => handleSelectProcedure(c)}
-                  className={`mb-0.5 w-full rounded-lg px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                  className={`mb-0.5 min-h-[40px] w-full rounded-lg px-3 py-1.5 text-left text-sm font-medium transition-colors lg:min-h-0 lg:text-xs ${
                     isSelected
                       ? "bg-blue-600 text-white"
                       : "text-gray-700 hover:bg-gray-100"
@@ -148,6 +171,7 @@ export default function ConsentModule() {
               );
             })}
           </div>
+        </div>
         </div>
       </aside>
 

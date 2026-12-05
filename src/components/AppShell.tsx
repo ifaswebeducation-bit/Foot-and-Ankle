@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { useAppStore } from "@/lib/store";
-import { db } from "@/lib/db";
-import type { PatientCase } from "@/lib/types";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { announceCaseBaseline, useAppStore } from "@/lib/store";
+import { requestPersistentStorage, saveActiveCase } from "@/lib/saveCase";
+import { useDraftAutosave } from "@/lib/draft";
 import {
   ClipboardList,
   FileSignature,
@@ -12,6 +12,9 @@ import {
   Printer,
   Settings,
   Stethoscope,
+  FileText,
+  AlertTriangle,
+  X,
 } from "lucide-react";
 import PatientBanner from "./PatientBanner";
 import ClinicSetupModal from "./ClinicSetupModal";
@@ -32,6 +35,8 @@ export default function AppShell() {
     activeCase,
     activeCaseId,
     setActiveCaseId,
+    activeCaseVersion,
+    setActiveCaseVersion,
     letterheadMode,
     setLetterheadMode,
     letterheadHeightMm,
@@ -46,6 +51,11 @@ export default function AppShell() {
     () => false,
   );
   const [savedFeedback, setSavedFeedback] = useState(false);
+  const [notice, setNotice] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const savingRef = useRef(false);
+  const { restored, dismissRestored, orphans, recoverOrphan, discardOrphan } =
+    useDraftAutosave();
 
   const [printMode, setPrintMode] = useState<"filled" | "blank">("filled");
   const [showBlankPopover, setShowBlankPopover] = useState(false);
@@ -56,32 +66,37 @@ export default function AppShell() {
     includeConsent: false,
   });
 
-  const handleSave = useCallback(async () => {
-    const now = new Date().toISOString();
-    const casePayload = {
-      updatedAt: now,
-      patient: activeCase.patient,
-      exam: activeCase.exam,
-      modules: activeCase.modules,
-      diagnosis: activeCase.diagnosis,
-      plannedSurgeries: activeCase.plannedSurgeries,
-      investigations: activeCase.investigations,
-      consents: activeCase.consents,
-    };
-
-    if (activeCaseId) {
-      await db.cases.update(activeCaseId, casePayload);
-    } else {
-      const id = await db.cases.add({
-        ...casePayload,
-        createdAt: now,
-      } as PatientCase);
-      setActiveCaseId(id as number);
-    }
-
-    setSavedFeedback(true);
-    setTimeout(() => setSavedFeedback(false), 1500);
-  }, [activeCase, activeCaseId, setActiveCaseId]);
+  const handleSave = useCallback(
+    async (mode: "normal" | "overwrite" | "copy" = "normal") => {
+      if (savingRef.current) return; // ignore double-taps while a save is in flight
+      savingRef.current = true;
+      try {
+        const res = await saveActiveCase(activeCase, {
+          id: activeCaseId,
+          version: activeCaseVersion,
+          mode,
+        });
+        if (res.status === "conflict") {
+          setConflict(true);
+          return;
+        }
+        if (res.status === "error") {
+          setNotice({ kind: "error", text: res.message });
+          return;
+        }
+        setConflict(false);
+        setActiveCaseId(res.id);
+        setActiveCaseVersion(res.updatedAt);
+        announceCaseBaseline();
+        requestPersistentStorage();
+        setSavedFeedback(true);
+        setTimeout(() => setSavedFeedback(false), 1500);
+      } finally {
+        savingRef.current = false;
+      }
+    },
+    [activeCase, activeCaseId, activeCaseVersion, setActiveCaseId, setActiveCaseVersion],
+  );
 
   const handlePrint = useCallback(() => {
     setPrintMode("filled");
@@ -132,68 +147,79 @@ export default function AppShell() {
 
   return (
     <>
+      <div className="flex h-dvh flex-col overflow-hidden print:hidden">
       {/* Header */}
-      <header className="border-b bg-white print:hidden">
-        <div className="mx-auto flex w-full max-w-[1920px] items-center justify-between px-3 py-2 sm:px-5 lg:px-6 xl:px-8">
-          <div className="flex items-center gap-2">
-            <Stethoscope className="h-6 w-6 text-blue-600" />
-            <div>
+      <header className="relative z-40 shrink-0 border-b bg-white pt-[env(safe-area-inset-top)] print:hidden">
+        <div className="mx-auto flex w-full max-w-[1920px] items-center justify-between gap-2 px-3 py-1.5 sm:px-5 lg:px-6 xl:px-8">
+          <div className="flex min-w-0 items-center gap-2">
+            <Stethoscope className="h-6 w-6 shrink-0 text-blue-600" />
+            <div className="hidden min-[430px]:block">
               <h1 className="text-sm font-bold leading-tight text-gray-900">
                 Foot & Ankle Clinic
               </h1>
-              <p className="text-[10px] text-gray-500">
+              <p className="hidden text-[10px] text-gray-500 md:block">
                 Examination & Surgical Consents
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setShowClinicSetup(true)}
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
+              aria-label="Clinic Setup"
+              title="Clinic Setup"
             >
-              <Settings className="h-4 w-4" />
-              <span className="hidden sm:inline">Clinic Setup</span>
+              <Settings className="h-5 w-5" />
+              <span className="hidden xl:inline">Clinic Setup</span>
             </button>
             <button
               type="button"
               onClick={() => setShowSavedCases(true)}
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
+              aria-label="Saved cases"
+              title="Saved cases"
             >
-              <FolderOpen className="h-4 w-4" />
-              <span className="hidden sm:inline">Cases</span>
+              <FolderOpen className="h-5 w-5" />
+              <span className="hidden lg:inline">Cases</span>
             </button>
             <button
               type="button"
-              onClick={handleSave}
-              className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              onClick={() => handleSave()}
+              className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700"
+              aria-label="Save case"
             >
-              <Save className="h-4 w-4" />
-              {savedFeedback ? "✓ Saved" : "Save"}
+              <Save className="h-5 w-5 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">{savedFeedback ? "✓ Saved" : "Save"}</span>
+              {savedFeedback && <span className="sm:hidden">✓</span>}
             </button>
             <ExportShareMenu />
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-1 rounded-lg bg-gray-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-900"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-lg bg-gray-800 px-2.5 text-xs font-medium text-white hover:bg-gray-900"
+              aria-label="Print"
+              title="Print"
             >
-              <Printer className="h-4 w-4" />
-              <span className="hidden sm:inline">Print</span>
+              <Printer className="h-5 w-5 sm:h-4 sm:w-4" />
+              <span className="hidden lg:inline">Print</span>
             </button>
 
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setShowBlankPopover((v) => !v)}
-                className="flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                aria-label="Print blank form"
+                title="Print blank form"
               >
-                <Printer className="h-4 w-4 text-gray-500" />
-                <span className="hidden md:inline">Print Blank Form</span>
+                <FileText className="h-5 w-5 text-gray-500 sm:h-4 sm:w-4" />
+                <span className="hidden xl:inline">Print Blank Form</span>
               </button>
 
               {showBlankPopover && (
-                <div className="absolute right-0 z-50 mt-1.5 w-80 rounded-xl border border-gray-200 bg-white p-3.5 shadow-xl">
+                <div className="absolute right-0 z-50 mt-1.5 max-h-[80dvh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-3.5 shadow-xl">
                   <div className="mb-2.5 text-xs font-bold text-gray-900">
                     Pen &amp; Paper Form Options
                   </div>
@@ -356,45 +382,94 @@ export default function AppShell() {
         </div>
       </header>
 
-      {/* Patient Banner */}
+      {/* Draft restore / recovery / error notices */}
+      {(restored || orphans.length > 0 || notice) && (
+        <div className="shrink-0 space-y-1 border-b bg-amber-50 px-3 py-1.5 text-xs text-amber-900 print:hidden sm:px-5">
+          {restored && (
+            <div className="flex items-center justify-between gap-2">
+              <span>Your unsaved work was restored after the page reloaded.</span>
+              <button
+                type="button"
+                onClick={dismissRestored}
+                className="rounded p-1 hover:bg-amber-100"
+                aria-label="Dismiss"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+          {orphans.slice(0, 2).map((o) => (
+            <div key={o.tabId} className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Unsaved draft found: <b>{o.patientName}</b> (
+                {new Date(o.updatedAt).toLocaleString()})
+              </span>
+              <span className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => recoverOrphan(o.tabId)}
+                  className="min-h-[36px] rounded-lg bg-amber-600 px-3 font-semibold text-white"
+                >
+                  Recover
+                </button>
+                <button
+                  type="button"
+                  onClick={() => discardOrphan(o.tabId)}
+                  className="min-h-[36px] rounded-lg border border-amber-300 px-3 font-medium"
+                >
+                  Discard
+                </button>
+              </span>
+            </div>
+          ))}
+          {notice && (
+            <div
+              className={`flex items-center justify-between gap-2 ${
+                notice.kind === "error" ? "font-semibold text-red-700" : ""
+              }`}
+              role="alert"
+            >
+              <span>{notice.text}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="rounded p-1 hover:bg-amber-100"
+                aria-label="Dismiss"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Patient Banner (collapses to just the name once entered) */}
       <PatientBanner />
 
-      {/* Tab Navigation */}
-      <div className="border-b bg-white print:hidden">
+      {/* Tab Navigation (tablet / desktop) */}
+      <div className="hidden shrink-0 border-b bg-white print:hidden md:block">
         <div className="mx-auto flex w-full max-w-[1920px] px-3 sm:px-5 lg:px-6 xl:px-8">
-          <button
-            type="button"
+          <TabButton
+            active={activeTab === "exam"}
             onClick={() => setActiveTab("exam")}
-            className={`flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "exam"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            <ClipboardList className="h-4 w-4" />
-            Examination
-          </button>
-          <button
-            type="button"
+            icon={<ClipboardList className="h-4 w-4" />}
+            label="Examination"
+          />
+          <TabButton
+            active={activeTab === "consent"}
             onClick={() => setActiveTab("consent")}
-            className={`flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "consent"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            <FileSignature className="h-4 w-4" />
-            Surgical Consent
-          </button>
+            icon={<FileSignature className="h-4 w-4" />}
+            label="Surgical Consent"
+          />
         </div>
       </div>
 
       {/* Main Content */}
-      <main className="flex flex-1 flex-col overflow-hidden print:hidden">
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden print:hidden">
         <div
           className={
             activeTab === "exam"
-              ? "flex flex-1 flex-col overflow-hidden"
+              ? "flex min-h-0 flex-1 flex-col overflow-hidden"
               : "hidden"
           }
         >
@@ -403,7 +478,7 @@ export default function AppShell() {
         <div
           className={
             activeTab === "consent"
-              ? "flex flex-1 flex-col overflow-hidden"
+              ? "flex min-h-0 flex-1 flex-col overflow-hidden"
               : "hidden"
           }
         >
@@ -411,13 +486,72 @@ export default function AppShell() {
         </div>
       </main>
 
-      {/* Privacy Footer */}
-      <footer className="border-t bg-gray-50 py-2 text-center print:hidden">
+      {/* Phone bottom navigation: thumb-reach tabs, always visible */}
+      <nav
+        className="grid shrink-0 grid-cols-2 border-t bg-white pb-[env(safe-area-inset-bottom)] print:hidden md:hidden"
+        aria-label="Sections"
+      >
+        <BottomTab
+          active={activeTab === "exam"}
+          onClick={() => setActiveTab("exam")}
+          icon={<ClipboardList className="h-5 w-5" />}
+          label="Examination"
+        />
+        <BottomTab
+          active={activeTab === "consent"}
+          onClick={() => setActiveTab("consent")}
+          icon={<FileSignature className="h-5 w-5" />}
+          label="Surgical Consent"
+        />
+      </nav>
+
+      {/* Privacy Footer (hidden on phones to save space) */}
+      <footer className="hidden shrink-0 border-t bg-gray-50 py-1.5 text-center print:hidden md:block">
         <p className="text-[10px] text-gray-500">
           🔒 100% Local-First: All patient records and signatures are stored
           exclusively on your device. No data is transmitted to external servers.
         </p>
       </footer>
+      </div>
+
+      {/* Save conflict: the record changed in another tab / by someone else */}
+      {conflict && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-3 sm:items-center print:hidden">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="mb-2 flex items-center gap-2 text-base font-bold text-gray-900">
+              <AlertTriangle className="h-5 w-5 text-amber-600" />
+              This case was changed elsewhere
+            </div>
+            <p className="mb-4 text-sm text-gray-600">
+              Another tab (or another person using this device) saved this case after you
+              opened it. Choose how to save so nothing is lost.
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => handleSave("copy")}
+                className="min-h-[44px] rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Save mine as a new copy (safe)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSave("overwrite")}
+                className="min-h-[44px] rounded-xl border border-red-300 px-4 text-sm font-semibold text-red-700 hover:bg-red-50"
+              >
+                Overwrite the other version
+              </button>
+              <button
+                type="button"
+                onClick={() => setConflict(false)}
+                className="min-h-[44px] rounded-xl px-4 text-sm font-medium text-gray-600 hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Print Templates (hidden on screen) */}
       <div id="pdf-print-root" className="hidden print:block">
@@ -435,5 +569,58 @@ export default function AppShell() {
       <ClinicSetupModal />
       <SavedCasesDrawer />
     </>
+  );
+}
+
+function TabButton({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex min-h-[44px] items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+        active
+          ? "border-blue-600 text-blue-600"
+          : "border-transparent text-gray-500 hover:text-gray-700"
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function BottomTab({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+        active ? "bg-blue-50 text-blue-700" : "text-gray-500 active:bg-gray-100"
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
   );
 }

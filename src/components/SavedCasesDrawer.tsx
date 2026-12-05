@@ -114,6 +114,7 @@ export default function SavedCasesDrawer() {
         loadCase(
           c.id ?? null,
           normalizeActiveCase(c as unknown as Record<string, unknown>),
+          c.updatedAt ?? null,
         );
       } else {
         // Fallback for any legacy v1 case records
@@ -136,6 +137,7 @@ export default function SavedCasesDrawer() {
               selectedConsentId: (legacy.consentProcedure as string) || "",
             },
           }),
+          c.updatedAt ?? null,
         );
       }
       setShowSavedCases(false);
@@ -170,23 +172,27 @@ export default function SavedCasesDrawer() {
       reader.onload = async () => {
         try {
           const data = JSON.parse(reader.result as string);
-          if (data.clinicProfile) {
-            const existing = await db.clinicProfile.toArray();
-            if (existing.length > 0 && existing[0].id !== undefined) {
-              await db.clinicProfile.update(existing[0].id, data.clinicProfile);
-              setClinicProfile({ ...data.clinicProfile, id: existing[0].id });
-            } else {
-              const newId = await db.clinicProfile.add(data.clinicProfile);
-              setClinicProfile({ ...data.clinicProfile, id: newId as number });
+          await db.transaction("rw", db.clinicProfile, db.cases, async () => {
+            if (data.clinicProfile) {
+              const { id: _p, ...profileRest } = data.clinicProfile;
+              void _p;
+              const existing = await db.clinicProfile.toArray();
+              if (existing.length > 0 && existing[0].id !== undefined) {
+                await db.clinicProfile.update(existing[0].id, profileRest);
+              } else {
+                await db.clinicProfile.add(profileRest);
+              }
             }
-          }
-          if (data.cases && Array.isArray(data.cases)) {
-            for (const c of data.cases) {
-              const { id: _, ...rest } = c;
-              void _;
-              await db.cases.add(rest);
+            if (data.cases && Array.isArray(data.cases)) {
+              await db.cases.bulkAdd(
+                data.cases.map((c: PatientCase) => {
+                  const { id: _, ...rest } = c;
+                  void _;
+                  return rest as PatientCase;
+                }),
+              );
             }
-          }
+          });
           alert("Backup imported successfully!");
         } catch {
           alert("Invalid backup file.");
@@ -194,7 +200,7 @@ export default function SavedCasesDrawer() {
       };
       reader.readAsText(file);
     },
-    [setClinicProfile],
+    [],
   );
 
   const handleClearAll = useCallback(async () => {

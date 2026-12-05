@@ -7,7 +7,7 @@
  *   GEMINI_API_KEY="your-key" node scripts/translate-consents.mjs --lang=hi
  *
  * Reads all English consent JSONs in src/data/consents/*.json,
- * translates medical & legal text into hi, gu, pa, ta, ml, kn
+ * translates medical & legal text into hi, gu, pa, ta, ml, kn, mr
  * while preserving markdown formatting (__Heading:__, • bullets)
  * and blank auto-fill placeholders (Patient Name: ____, Dr. ____, etc.),
  * writes src/data/consents/{lang}/{fileName}, and regenerates
@@ -29,6 +29,7 @@ const TARGET_LANGUAGES = {
   ta: "Tamil (தமிழ்)",
   ml: "Malayalam (മലയാളം)",
   kn: "Kannada (ಕನ್ನಡ)",
+  mr: "Marathi (मराठी)",
 };
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";

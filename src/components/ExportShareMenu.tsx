@@ -144,7 +144,7 @@ export default function ExportShareMenu() {
         type="button"
         disabled={!!busyLabel}
         onClick={toggleMenu}
-        className="flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+        className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
       >
         {busyLabel ? (
           <>
@@ -161,7 +161,7 @@ export default function ExportShareMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-1.5 w-64 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
+        <div className="absolute right-0 z-50 mt-1.5 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
           <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
             Download
           </div>

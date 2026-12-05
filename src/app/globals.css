@@ -11,9 +11,39 @@
   --font-sans: var(--font-inter);
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Touch devices: 16px form controls stop iOS Safari from zooming the page on
+   focus (so pinch-zoom can stay enabled for accessibility). */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Comfortable scroll areas on every screen */
+.scroll-smooth-touch {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Very large displays: scale type up slightly so it stays readable from a distance */
+@media (min-width: 2200px) {
+  html {
+    font-size: 18px;
+  }
 }
 
 /* ---- Indic Font Helpers for Consent Screen & Print ---- */
@@ -34,6 +64,9 @@ body {
 }
 .font-lang-ml {
   font-family: var(--font-noto-malayalam), var(--font-inter), sans-serif;
+}
+.font-lang-mr {
+  font-family: var(--font-noto-devanagari), var(--font-inter), sans-serif;
 }
 .font-lang-kn {
   font-family: var(--font-noto-kannada), var(--font-inter), sans-serif;

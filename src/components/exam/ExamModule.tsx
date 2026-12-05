@@ -46,7 +46,9 @@ import {
   RotateCcw,
   Plus,
   Trash2,
+  FileSignature,
 } from "lucide-react";
+import { getConsentByIdOrName } from "@/lib/consentData";
 import PathologyAddOns from "./PathologyAddOns";
 import {
   SiteFindingDetailStrip,
@@ -1943,17 +1945,60 @@ export default function ExamModule() {
                 </pre>
               </div>
 
-              {/* Action Bar */}
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("consent")}
-                  className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
-                >
-                  Proceed to Surgical Consent
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
+            </div>
+          </SectionCard>
+
+          {/* 9. SURGICAL CONSENT — always reachable at the end of the exam */}
+          <SectionCard id="surgical-consent" title="9. Surgical Consent">
+            <div className="space-y-3">
+              <p className="text-sm text-gray-600">
+                Exam done? Continue straight to the consent packet — patient details,
+                diagnosis and planned surgeries carry over automatically.
+              </p>
+              {(() => {
+                const planned = activeCase.plannedSurgeries.selectedConsentIds
+                  .map((id) => getConsentByIdOrName(id)?.procedureName)
+                  .filter(Boolean) as string[];
+                const custom = activeCase.plannedSurgeries.hasOthers
+                  ? activeCase.plannedSurgeries.customSurgeryNames
+                  : [];
+                const all = [...planned, ...custom];
+                const signed = activeCase.consents.filter(
+                  (c) => c.signatures.patient,
+                ).length;
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    {all.length > 0 ? (
+                      all.map((n) => (
+                        <span
+                          key={n}
+                          className="rounded-full bg-indigo-50 px-2.5 py-1 font-medium text-indigo-800"
+                        >
+                          {n}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-gray-500">
+                        No planned surgery selected yet — you can pick the procedure inside
+                        Surgical Consent.
+                      </span>
+                    )}
+                    <span className="ml-auto rounded-full bg-gray-100 px-2.5 py-1 font-medium text-gray-700">
+                      Packet: {activeCase.consents.filter((c) => c.consentTemplateId).length}{" "}
+                      consent(s) · {signed} signed
+                    </span>
+                  </div>
+                );
+              })()}
+              <button
+                type="button"
+                onClick={() => setActiveTab("consent")}
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-blue-700 sm:w-auto"
+              >
+                <FileSignature className="h-5 w-5" />
+                Proceed to Surgical Consent
+                <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
           </SectionCard>
         </div>

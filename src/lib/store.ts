@@ -312,6 +312,9 @@ interface AppState {
   /* ---- active case (single source of truth) ---- */
   activeCaseId: number | null;
   setActiveCaseId: (id: number | null) => void;
+  /** `updatedAt` of the saved record this case was loaded from / last saved as (for conflict detection). */
+  activeCaseVersion: string | null;
+  setActiveCaseVersion: (v: string | null) => void;
   activeCase: ActiveCase;
 
   /* ---- Consent packet UI state ---- */
@@ -370,8 +373,13 @@ interface AppState {
   ) => void;
   applySignaturesToAllConsents: (sourceConsentId: string) => void;
 
-  loadCase: (id: number | null, data: ActiveCase) => void;
+  loadCase: (id: number | null, data: ActiveCase, version?: string | null) => void;
   resetAll: () => void;
+}
+
+/** Tell the draft autosaver that the on-screen case is now clean (loaded / reset / saved). */
+export function announceCaseBaseline() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("fa:case-baseline"));
 }
 
 const initialCase = createInitialActiveCase();
@@ -390,6 +398,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   activeCaseId: null,
   setActiveCaseId: (id) => set({ activeCaseId: id }),
+  activeCaseVersion: null,
+  setActiveCaseVersion: (v) => set({ activeCaseVersion: v }),
 
   activeCase: initialCase,
   activeConsentId: initialCase.consents[0].id,
@@ -896,13 +906,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     }),
 
-  loadCase: (id, data) => {
+  loadCase: (id, data, version = null) => {
     const normalized = normalizeActiveCase(data as unknown as Record<string, unknown>);
     set({
       activeCaseId: id,
+      activeCaseVersion: version,
       activeCase: normalized,
       activeConsentId: normalized.consents[0]?.id || "",
     });
+    announceCaseBaseline();
   },
 
   resetAll: () => {
@@ -910,9 +922,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       activeTab: "exam",
       activeCaseId: null,
+      activeCaseVersion: null,
       activeCase: fresh,
       activeConsentId: fresh.consents[0].id,
       bilingualPrint: false,
     });
+    announceCaseBaseline();
   },
 }));
