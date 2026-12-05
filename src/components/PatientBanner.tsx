@@ -11,10 +11,11 @@ const inputCls =
 /**
  * Patient details bar.
  *
- * Expanded while the surgeon is entering demographics; once they move on
- * (focus leaves the bar, "Done", a case is loaded or saved) it collapses to a
- * single slim row showing only the patient's name, so the screen is left for
- * the exam / consent and the surgeon still sees who they are typing for.
+ * Collapsed by default so the screen is left for the exam / consent. With no
+ * name yet it shows a slim amber reminder ("Add patient details"); with a name
+ * it shows the name plus any age/sex/CR. Tapping either opens the full form,
+ * which collapses again when focus leaves, on "Done", or when a case is
+ * loaded / saved.
  */
 export default function PatientBanner() {
   const activeCase = useAppStore((s) => s.activeCase);
@@ -23,23 +24,27 @@ export default function PatientBanner() {
   const { patient } = activeCase;
 
   const hasName = patient.name.trim().length > 0;
-  const [expanded, setExpanded] = useState(!hasName);
+  const [expanded, setExpanded] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  // Cases loaded / saved / reset elsewhere re-evaluate the state:
-  // a named patient collapses, a blank one opens for entry.
+  // Cases loaded / saved / reset elsewhere collapse the bar, except right after
+  // "New Patient", which opens it so the name can be typed straight away.
+  const focusNameNext = useRef(false);
   useEffect(() => {
     const onBaseline = () => {
-      const named = useAppStore.getState().activeCase.patient.name.trim().length > 0;
-      setExpanded(!named);
+      const open = focusNameNext.current;
+      setExpanded(open);
+      if (open) {
+        focusNameNext.current = false;
+        window.setTimeout(() => nameRef.current?.focus(), 50);
+      }
     };
     window.addEventListener("fa:case-baseline", onBaseline);
     return () => window.removeEventListener("fa:case-baseline", onBaseline);
   }, []);
 
-  // Focus the name field whenever the bar is opened via Edit / New Patient.
-  const focusNameNext = useRef(false);
+  // Focus the name field whenever the bar is opened via New Patient.
   useEffect(() => {
     if (expanded && focusNameNext.current) {
       focusNameNext.current = false;
@@ -53,7 +58,7 @@ export default function PatientBanner() {
     // Defer so tapping a button inside the bar (Done / New Patient) wins.
     window.setTimeout(() => {
       if (rootRef.current?.contains(document.activeElement)) return;
-      if (useAppStore.getState().activeCase.patient.name.trim()) setExpanded(false);
+      setExpanded(false);
     }, 120);
   };
 
@@ -66,7 +71,45 @@ export default function PatientBanner() {
     .filter(Boolean)
     .join("; ");
 
-  if (!expanded && hasName) {
+  const metaSummary = [
+    [patient.age, patient.sex && patient.sex[0]].filter(Boolean).join("/"),
+    patient.crNumber && `CR ${patient.crNumber}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  if (!expanded && !hasName) {
+    return (
+      <div className="shrink-0 border-b border-amber-200 bg-amber-50 print:hidden" ref={rootRef}>
+        <div className="mx-auto flex w-full max-w-[1920px] items-center gap-2 px-3 py-1 sm:px-5 lg:px-6 xl:px-8">
+          <button
+            type="button"
+            onClick={() => {
+              focusNameNext.current = true;
+              setExpanded(true);
+            }}
+            className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left"
+            aria-label="Add patient details"
+            aria-expanded={false}
+          >
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+            </span>
+            <span className="truncate text-sm font-semibold text-amber-900">
+              Add patient details
+            </span>
+            <span className="hidden truncate text-xs text-amber-700 sm:inline">
+              name, age/sex, CR number — used to fill consents and exports
+            </span>
+          </button>
+          <ChevronDown className="h-4 w-4 shrink-0 text-amber-700" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!expanded) {
     return (
       <div className="shrink-0 border-b bg-blue-50/70 print:hidden" ref={rootRef}>
         <div className="mx-auto flex w-full max-w-[1920px] items-center gap-2 px-3 py-1.5 sm:px-5 lg:px-6 xl:px-8">
@@ -84,6 +127,11 @@ export default function PatientBanner() {
             <span className="truncate text-base font-semibold text-gray-900 sm:text-lg">
               {patient.name}
             </span>
+            {metaSummary && (
+              <span className="hidden shrink-0 truncate text-xs text-gray-600 sm:inline">
+                {metaSummary}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -214,16 +262,14 @@ export default function PatientBanner() {
               <span className="font-semibold text-gray-800">Dx:</span> {dxSummary}
             </div>
           )}
-          {hasName && (
-            <button
-              type="button"
-              onClick={() => setExpanded(false)}
-              className="flex min-h-[40px] items-center gap-1 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
-            >
-              <ChevronUp className="h-4 w-4" />
-              Done
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="flex min-h-[40px] items-center gap-1 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            <ChevronUp className="h-4 w-4" />
+            Done
+          </button>
         </div>
       </div>
     </div>
