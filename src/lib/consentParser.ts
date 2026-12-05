@@ -246,5 +246,19 @@ export function interpolateConsentText(
     .replace(/((?:டாக்டர்|மருத்துவர்|Dr)\.?\s*)_{3,}/gi, `$1${doctorName}`)
     .replace(/(__?அறுவை சிகிச்சை நிபுணரின் பெயர்:__?\s*)_{3,}/g, `$1${doctorName}`)
     .replace(/(__?சாட்சியின் பெயர்:__?\s*)_{3,}/g, `$1${witnessName}`)
-    .replace(/(__?தேதி:__?\s*)_{3,}/g, `$1${dateStr}`);
+    .replace(/(__?தேதி:__?\s*)_{3,}/g, `$1${dateStr}`)
+    .replace(/(__?രോഗിയുടെ പേര്:__?\s*)_{3,}/g, `$1${patientName}`)
+    .replace(/(__?പ്രായം\/ലിംഗം:__?\s*)_{3,}/g, `$1${ageSexValue}`)
+    .replace(/(__?CR നമ്പർ:__?\s*)_{3,}/gi, `$1${crNumber}`)
+    .replace(/(ഡോ\.\s*)_{3,}/g, `$1${doctorName}`)
+    .replace(/(__?സർജന്റെ പേര്:__?\s*)_{3,}/g, `$1${doctorName}`)
+    .replace(/(__?സാക്ഷിയുടെ പേര്:__?\s*)_{3,}/g, `$1${witnessName}`)
+    .replace(/(__?തീയതി:__?\s*)_{3,}/g, `$1${dateStr}`)
+    .replace(/(__?ರೋಗಿಯ ಹೆಸರು:__?\s*)_{3,}/g, `$1${patientName}`)
+    .replace(/(__?ವಯಸ್ಸು\/ಲಿಂಗ:__?\s*)_{3,}/g, `$1${ageSexValue}`)
+    .replace(/(__?CR ಸಂಖ್ಯೆ:__?\s*)_{3,}/gi, `$1${crNumber}`)
+    .replace(/(ಡಾ\.\s*)_{3,}/g, `$1${doctorName}`)
+    .replace(/(__?ಶಸ್ತ್ರಚಿಕಿತ್ಸಕರ ಹೆಸರು:__?\s*)_{3,}/g, `$1${doctorName}`)
+    .replace(/(__?ಸಾಕ್ಷಿಯ ಹೆಸರು:__?\s*)_{3,}/g, `$1${witnessName}`)
+    .replace(/(__?ದಿನಾಂಕ:__?\s*)_{3,}/g, `$1${dateStr}`);
 }
