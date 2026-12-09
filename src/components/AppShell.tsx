@@ -496,7 +496,7 @@ export default function AppShell() {
 
       {/* Phone bottom navigation: thumb-reach tabs, always visible */}
       <nav
-        className="grid shrink-0 grid-cols-2 border-t bg-white pb-[env(safe-area-inset-bottom)] print:hidden md:hidden"
+        className="grid shrink-0 grid-cols-2 border-t bg-white print:hidden md:hidden"
         aria-label="Sections"
       >
         <BottomTab
@@ -513,17 +513,20 @@ export default function AppShell() {
         />
       </nav>
 
-      {/* Credits & Privacy Footer (hidden on phones to save space) */}
-      <footer className="hidden shrink-0 border-t bg-gray-50 px-3 py-1.5 text-center sm:px-5 lg:px-6 xl:px-8 print:hidden md:block">
+      {/* Credits & Privacy Footer */}
+      <footer className="shrink-0 border-t bg-gray-50 px-3 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-center sm:px-5 md:py-1.5 lg:px-6 xl:px-8 print:hidden">
         <div className="mx-auto flex w-full max-w-[1920px] flex-col items-center gap-0.5">
-          <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[11px] text-gray-600">
+          <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-[10px] leading-tight text-gray-600 md:gap-x-1.5 md:text-[11px]">
             <span className="font-semibold text-gray-700">Credits:</span>
             <ul
               aria-label="App credits"
-              className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5"
+              className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:gap-x-1.5"
             >
               {APP_CREDITS.map((name, idx) => (
-                <li key={name} className="inline-flex items-center gap-1.5">
+                <li
+                  key={name}
+                  className="inline-flex items-center gap-1 md:gap-1.5"
+                >
                   {idx > 0 && (
                     <span aria-hidden="true" className="text-gray-300">
                       &middot;
@@ -534,7 +537,7 @@ export default function AppShell() {
               ))}
             </ul>
           </div>
-          <p className="text-[10px] text-gray-400">
+          <p className="hidden text-[10px] text-gray-400 md:block">
             <span aria-hidden="true">🔒</span> 100% Local-First: All patient
             records and signatures are stored exclusively on your device. No
             data is transmitted to external servers.
