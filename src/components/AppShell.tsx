@@ -26,6 +26,14 @@ import PrintConsent from "./print/PrintConsent";
 import PrintableBlankForm, { type BlankFormOptions } from "./PrintableBlankForm";
 import ExportShareMenu from "./ExportShareMenu";
 
+const APP_CREDITS = [
+  "Dr. Inderjit Singh",
+  "Dr. Siddhartha Sharma",
+  "Dr. Rajesh Simon",
+  "Dr. Sandeep Patel",
+  "Dr. Ansh Gupta",
+] as const;
+
 export default function AppShell() {
   const {
     activeTab,
@@ -505,12 +513,33 @@ export default function AppShell() {
         />
       </nav>
 
-      {/* Privacy Footer (hidden on phones to save space) */}
-      <footer className="hidden shrink-0 border-t bg-gray-50 py-1.5 text-center print:hidden md:block">
-        <p className="text-[10px] text-gray-500">
-          🔒 100% Local-First: All patient records and signatures are stored
-          exclusively on your device. No data is transmitted to external servers.
-        </p>
+      {/* Credits & Privacy Footer (hidden on phones to save space) */}
+      <footer className="hidden shrink-0 border-t bg-gray-50 px-3 py-1.5 text-center sm:px-5 lg:px-6 xl:px-8 print:hidden md:block">
+        <div className="mx-auto flex w-full max-w-[1920px] flex-col items-center gap-0.5">
+          <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[11px] text-gray-600">
+            <span className="font-semibold text-gray-700">Credits:</span>
+            <ul
+              aria-label="App credits"
+              className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5"
+            >
+              {APP_CREDITS.map((name, idx) => (
+                <li key={name} className="inline-flex items-center gap-1.5">
+                  {idx > 0 && (
+                    <span aria-hidden="true" className="text-gray-300">
+                      &middot;
+                    </span>
+                  )}
+                  <span>{name}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="text-[10px] text-gray-400">
+            <span aria-hidden="true">🔒</span> 100% Local-First: All patient
+            records and signatures are stored exclusively on your device. No
+            data is transmitted to external servers.
+          </p>
+        </div>
       </footer>
       </div>
 
