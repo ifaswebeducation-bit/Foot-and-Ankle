@@ -125,10 +125,10 @@ export default function SavedCasesDrawer() {
             patient: {
               name: (legacy.patientName as string) || "",
               age: (legacy.age as string) || "",
-              sex: (legacy.sex as PatientCase["patient"]["sex"]) || "Male",
+              sex: (legacy.sex as PatientCase["patient"]["sex"]) || "",
               crNumber: (legacy.uhid as string) || "",
               phone: (legacy.phone as string) || "",
-              side: (legacy.side as PatientCase["patient"]["side"]) || "Right",
+              side: (legacy.side as PatientCase["patient"]["side"]) || "",
               date: c.updatedAt.split("T")[0],
             },
             exam: createInitialExamState(),

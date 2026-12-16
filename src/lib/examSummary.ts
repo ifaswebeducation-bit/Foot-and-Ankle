@@ -1,3 +1,4 @@
+import { showsBothSides, sideText } from "@/lib/side";
 import type {
   ActiveCase,
   FootAnkleExamState,
@@ -18,7 +19,7 @@ function formatSideVal<T extends string | number>(
   side: Side,
   val: { left: T; right: T },
 ): string {
-  if (side === "Bilateral") return `L: ${val.left} | R: ${val.right}`;
+  if (showsBothSides(side)) return `L: ${val.left} | R: ${val.right}`;
   if (side === "Left") return `${val.left}`;
   return `${val.right}`;
 }
@@ -60,7 +61,7 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
   lines.push(
     `Patient: ${patient.name || "—"} | Age/Sex: ${patient.age || "—"}/${patient.sex || "—"} | CR No: ${patient.crNumber || "—"}`,
   );
-  lines.push(`Side: ${side} | Date: ${patient.date || "—"}`);
+  lines.push(`Side: ${sideText(side)} | Date: ${patient.date || "—"}`);
   lines.push("");
 
   const formatListWithOthers = (items: string[], othersText?: string) =>
@@ -227,7 +228,7 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
     const remark = exam.romRemarks?.[r.id]?.trim();
     if (!val) return null;
     const hasVal =
-      side === "Bilateral"
+      showsBothSides(side)
         ? val.left || val.right
         : side === "Left"
           ? val.left
@@ -268,7 +269,7 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
       const entry = exam.specialTests[t.id];
       if (!entry) continue;
       const relevant =
-        side === "Bilateral"
+        showsBothSides(side)
           ? entry.left !== "Not Done" || entry.right !== "Not Done"
           : side === "Left"
             ? entry.left !== "Not Done"
@@ -301,7 +302,7 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
         const utStr =
           u.utGrade || u.utStage ? `UT ${u.utGrade || "—"}${u.utStage || ""}` : "—";
         lines.push(
-          `  Ulcer #${idx + 1} (${u.side}): ${siteStr} | Size: ${dimStr} | Base: ${u.woundBase || "—"} | PTB: ${u.probeToBone} | Wagner: ${u.wagnerGrade || "—"} | ${utStr}${u.infectionSigns.length > 0 ? ` | Infection: ${u.infectionSigns.join(", ")}` : ""}`,
+          `  Ulcer #${idx + 1} (${sideText(u.side)}): ${siteStr} | Size: ${dimStr} | Base: ${u.woundBase || "—"} | PTB: ${u.probeToBone} | Wagner: ${u.wagnerGrade || "—"} | ${utStr}${u.infectionSigns.length > 0 ? ` | Infection: ${u.infectionSigns.join(", ")}` : ""}`,
         );
       });
     } else {
@@ -346,7 +347,7 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
     const sc = modules.scores;
     lines.push("");
     lines.push("ADD-ON MODULE C: CLINICAL SCORES (VAS & IFAS):");
-    if (side === "Bilateral") {
+    if (showsBothSides(side)) {
       const leftIfas = computeIfasSummary(sc.ifas.left.answers);
       const rightIfas = computeIfasSummary(sc.ifas.right.answers);
       lines.push(
@@ -372,7 +373,7 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
     lines.push("  Provisional Diagnoses:");
     diagnosis.provisionalList.forEach((d, idx) => {
       lines.push(
-        `    ${idx + 1}. ${d.text || "—"} (${d.side})${d.notes ? ` — ${d.notes}` : ""}`,
+        `    ${idx + 1}. ${d.text || "—"} (${sideText(d.side)})${d.notes ? ` — ${d.notes}` : ""}`,
       );
     });
   } else {
@@ -382,7 +383,7 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
     lines.push("  Final Diagnoses:");
     diagnosis.finalList.forEach((d, idx) => {
       lines.push(
-        `    ${idx + 1}. ${d.text || "—"} (${d.side})${d.notes ? ` — ${d.notes}` : ""}`,
+        `    ${idx + 1}. ${d.text || "—"} (${sideText(d.side)})${d.notes ? ` — ${d.notes}` : ""}`,
       );
     });
   } else {
@@ -452,7 +453,7 @@ export function generateClinicalSummary(activeCase: ActiveCase): string {
         }
       }
       lines.push(
-        `  • ${o.studyName} (${o.laterality})${extras.length > 0 ? ` — ${extras.join(" | ")}` : ""}`,
+        `  • ${o.studyName} (${sideText(o.laterality)})${extras.length > 0 ? ` — ${extras.join(" | ")}` : ""}`,
       );
     });
     if (hasStandaloneCt) {

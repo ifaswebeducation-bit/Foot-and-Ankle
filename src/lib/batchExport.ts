@@ -1,5 +1,6 @@
 "use client";
 
+import { showsBothSides, sideText } from "@/lib/side";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { normalizeActiveCase } from "./store";
@@ -80,14 +81,14 @@ export function downloadCasesCsv(selectedCases: PatientCase[]): string {
   const rows = selectedCases.map((raw) => {
     const c = normalizeActiveCase(raw as unknown as Record<string, unknown>);
     const prov = c.diagnosis.provisionalList
-      .map((d) => `${d.text} (${d.side})`)
+      .map((d) => `${d.text} (${sideText(d.side)})`)
       .join("; ");
     const fin = c.diagnosis.finalList
-      .map((d) => `${d.text} (${d.side})`)
+      .map((d) => `${d.text} (${sideText(d.side)})`)
       .join("; ");
 
     const scoresEnabled = c.modules?.scores?.enabled;
-    const isBilateral = c.patient.side === "Bilateral";
+    const isBilateral = showsBothSides(c.patient.side);
     const sideKey = c.patient.side === "Left" ? "left" : "right";
 
     const formatSideNum = (val: number | null | undefined) =>
@@ -142,7 +143,7 @@ export function downloadCasesCsv(selectedCases: PatientCase[]): string {
           : "No";
 
     const consentedProcs = c.consents
-      .map((con) => `${con.procedureName} (${con.side})`)
+      .map((con) => `${con.procedureName} (${sideText(con.side)})`)
       .join("; ");
 
     return [

@@ -31,7 +31,7 @@ export function makeId(prefix = "id"): string {
 }
 
 export function createEmptyConsentEntry(
-  side: Side = "Right",
+  side: Side = "",
   language: ConsentLanguage = "en",
 ): ConsentEntry {
   return {
@@ -57,7 +57,7 @@ export function createEmptyConsentEntry(
   };
 }
 
-export function createEmptyUlcerEntry(side: "Left" | "Right" = "Right"): DiabeticUlcerEntry {
+export function createEmptyUlcerEntry(side: "Left" | "Right" | "" = ""): DiabeticUlcerEntry {
   return {
     id: makeId("ulcer"),
     side,
@@ -75,15 +75,54 @@ export function createEmptyUlcerEntry(side: "Left" | "Right" = "Right"): Diabeti
   };
 }
 
+/**
+ * Entries made before the side was chosen take it once it is. Entries that
+ * already have a side, and signed consents, are left as they are.
+ */
+function fillBlankSides(c: ActiveCase, side: Side): ActiveCase {
+  const fill = <T extends { side: Side }>(e: T): T =>
+    e.side ? e : { ...e, side };
+  return {
+    ...c,
+    diagnosis: {
+      ...c.diagnosis,
+      provisionalList: c.diagnosis.provisionalList.map(fill),
+      finalList: c.diagnosis.finalList.map(fill),
+    },
+    consents: c.consents.map((e) =>
+      Object.values(e.signatures).some(Boolean) ? e : fill(e),
+    ),
+    investigations: {
+      ...c.investigations,
+      defaultLaterality: c.investigations.defaultLaterality || side,
+      orders: c.investigations.orders.map((o) =>
+        o.laterality ? o : { ...o, laterality: side },
+      ),
+    },
+    modules:
+      side === "Bilateral"
+        ? c.modules
+        : {
+            ...c.modules,
+            diabeticFoot: {
+              ...c.modules.diabeticFoot,
+              ulcers: c.modules.diabeticFoot.ulcers.map((u) =>
+                u.side ? u : { ...u, side },
+              ),
+            },
+          },
+  };
+}
+
 function createInitialActiveCase(): ActiveCase {
   return {
     patient: {
       name: "",
       age: "",
-      sex: "Male",
+      sex: "",
       crNumber: "",
       phone: "",
-      side: "Right",
+      side: "",
       date: new Date().toISOString().split("T")[0],
     },
     exam: createInitialExamState(),
@@ -100,7 +139,7 @@ function createInitialActiveCase(): ActiveCase {
     },
     investigations: {
       enabled: false,
-      defaultLaterality: "Right",
+      defaultLaterality: "",
       orders: [],
       xrayAnkleOther: "",
       xrayFootOther: "",
@@ -109,7 +148,7 @@ function createInitialActiveCase(): ActiveCase {
       mriNote: "",
       otherInvestigations: "",
     },
-    consents: [createEmptyConsentEntry("Right", "en")],
+    consents: [createEmptyConsentEntry("", "en")],
   };
 }
 
@@ -268,7 +307,7 @@ export function normalizeActiveCase(raw: Record<string, unknown>): ActiveCase {
   const rawInv = (raw.investigations as Partial<InvestigationsState>) || {};
   const investigations: InvestigationsState = {
     enabled: Boolean(rawInv.enabled),
-    defaultLaterality: rawInv.defaultLaterality || patient.side || "Right",
+    defaultLaterality: rawInv.defaultLaterality || patient.side,
     orders: Array.isArray(rawInv.orders) ? rawInv.orders : [],
     xrayAnkleOther: typeof rawInv.xrayAnkleOther === "string" ? rawInv.xrayAnkleOther : "",
     xrayFootOther: typeof rawInv.xrayFootOther === "string" ? rawInv.xrayFootOther : "",
@@ -439,12 +478,17 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setPatient: (patch) =>
-    set((s) => ({
-      activeCase: {
+    set((s) => {
+      const activeCase = {
         ...s.activeCase,
         patient: { ...s.activeCase.patient, ...patch },
-      },
-    })),
+      };
+      return {
+        activeCase: patch.side
+          ? fillBlankSides(activeCase, patch.side)
+          : activeCase,
+      };
+    }),
 
   setExam: (patch) =>
     set((s) => ({
@@ -491,7 +535,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   addDiabeticUlcer: (side) =>
     set((s) => {
       const defaultSide =
-        side || (s.activeCase.patient.side === "Left" ? "Left" : "Right");
+        side ||
+        (s.activeCase.patient.side === "Bilateral" ? "" : s.activeCase.patient.side);
       return {
         activeCase: {
           ...s.activeCase,
@@ -753,7 +798,7 @@ export const useAppStore = create<AppState>((set, get) => ({
               id: makeId("inv"),
               modality,
               studyName,
-              laterality: inv.defaultLaterality || s.activeCase.patient.side || "Right",
+              laterality: inv.defaultLaterality || s.activeCase.patient.side,
               usgSpecificAreas: modality === "usg" ? [] : undefined,
               usgCustomArea: modality === "usg" ? "" : undefined,
             },

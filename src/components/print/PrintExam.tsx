@@ -1,5 +1,6 @@
 "use client";
 
+import { sideText } from "@/lib/side";
 import { useMemo } from "react";
 import { useAppStore } from "@/lib/store";
 import { generateClinicalSummary } from "@/lib/examSummary";
@@ -48,7 +49,7 @@ export default function PrintExam() {
           <strong>CR No:</strong> {patient.crNumber || "—"}
         </div>
         <div>
-          <strong>Side:</strong> {patient.side}
+          <strong>Side:</strong> {sideText(patient.side)}
         </div>
         <div>
           <strong>Phone:</strong> {patient.phone || "—"}
@@ -67,7 +68,7 @@ export default function PrintExam() {
               <ol className="ml-4 list-decimal">
                 {diagnosis.provisionalList.map((d) => (
                   <li key={d.id}>
-                    {d.text || "—"} ({d.side})
+                    {d.text || "—"} ({sideText(d.side)})
                     {d.notes ? ` — ${d.notes}` : ""}
                   </li>
                 ))}
@@ -80,7 +81,7 @@ export default function PrintExam() {
               <ol className="ml-4 list-decimal">
                 {diagnosis.finalList.map((d) => (
                   <li key={d.id}>
-                    {d.text || "—"} ({d.side})
+                    {d.text || "—"} ({sideText(d.side)})
                     {d.notes ? ` — ${d.notes}` : ""}
                   </li>
                 ))}
@@ -140,7 +141,7 @@ export default function PrintExam() {
                   }
                   return (
                     <li key={o.id}>
-                      {o.studyName} ({o.laterality})
+                      {o.studyName} ({sideText(o.laterality)})
                       {extras.length > 0 ? ` — ${extras.join(" | ")}` : ""}
                     </li>
                   );

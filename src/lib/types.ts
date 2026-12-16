@@ -14,7 +14,7 @@ export interface ClinicProfile {
   logoBase64: string;
 }
 
-export type Side = "Left" | "Right" | "Bilateral";
+export type Side = "Left" | "Right" | "Bilateral" | "";
 export type Sex = "Male" | "Female" | "Other" | "";
 export type ConsentLanguage = "en" | "hi" | "gu" | "pa" | "ta" | "ml" | "kn" | "mr" | "bn";
 
@@ -176,7 +176,7 @@ export interface FootAnkleExamState {
 /* ---- Pathology Add-On Modules ---- */
 export interface DiabeticUlcerEntry {
   id: string;
-  side: "Left" | "Right";
+  side: "Left" | "Right" | "";
   sites: string[];
   customSite: string;
   lengthCm: string;

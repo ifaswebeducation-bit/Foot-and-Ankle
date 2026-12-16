@@ -1,5 +1,6 @@
 "use client";
 
+import { showsBothSides, sideText } from "@/lib/side";
 import type { ActiveCase, ClinicProfile } from "./types";
 
 export const MIME_PDF = "application/pdf";
@@ -40,30 +41,38 @@ export function buildShortClinicalEmailBody(
   const lines: string[] = [
     `Patient: ${patient.name || "—"}`,
     `Age/Sex: ${patient.age || "—"} / ${patient.sex || "—"}`,
-    `CR No: ${patient.crNumber || "—"} | Side: ${patient.side} | Date: ${patient.date || "—"}`,
+    `CR No: ${patient.crNumber || "—"} | Side: ${sideText(patient.side)} | Date: ${patient.date || "—"}`,
   ];
 
   const prov = diagnosis.provisionalList
-    .map((d) => `${d.text} (${d.side})`)
+    .map((d) => `${d.text} (${sideText(d.side)})`)
     .join("; ");
   const fin = diagnosis.finalList
-    .map((d) => `${d.text} (${d.side})`)
+    .map((d) => `${d.text} (${sideText(d.side)})`)
     .join("; ");
 
   if (prov) lines.push(`Provisional Diagnosis: ${prov}`);
   if (fin) lines.push(`Final Diagnosis: ${fin}`);
 
   if (modules?.scores?.enabled) {
-    const sideKey = patient.side === "Left" ? "left" : "right";
-    const vas = modules.scores.vas?.[sideKey] ?? modules.scores.vas?.left ?? modules.scores.vas?.right;
-    const answers = modules.scores.ifas?.[sideKey]?.answers || {};
-    const answeredVals = Object.values(answers);
-    const ifasRaw = answeredVals.reduce((sum, v) => sum + v, 0);
-    const ifasTotal =
-      answeredVals.length > 0 ? Math.round((ifasRaw / 68) * 100) : null;
+    // Never pick one foot when the side is Bilateral or not yet chosen.
+    const bothSides = showsBothSides(patient.side);
+    const sideKeys: ("left" | "right")[] = bothSides
+      ? ["left", "right"]
+      : [patient.side === "Left" ? "left" : "right"];
     const scoreParts: string[] = [];
-    if (typeof vas === "number") scoreParts.push(`VAS: ${vas}/10`);
-    if (typeof ifasTotal === "number") scoreParts.push(`IFAS: ${ifasTotal}/100`);
+    for (const sideKey of sideKeys) {
+      const prefix = bothSides ? (sideKey === "left" ? "L " : "R ") : "";
+      const vas = modules.scores.vas?.[sideKey];
+      const answeredVals = Object.values(
+        modules.scores.ifas?.[sideKey]?.answers || {},
+      );
+      const ifasRaw = answeredVals.reduce((sum, v) => sum + v, 0);
+      if (typeof vas === "number") scoreParts.push(`${prefix}VAS: ${vas}/10`);
+      if (answeredVals.length > 0) {
+        scoreParts.push(`${prefix}IFAS: ${Math.round((ifasRaw / 68) * 100)}/100`);
+      }
+    }
     if (scoreParts.length > 0) {
       lines.push(`Clinical Scores: ${scoreParts.join(" | ")}`);
     }
@@ -71,7 +80,7 @@ export function buildShortClinicalEmailBody(
 
   if (consents.length > 0) {
     const procs = consents
-      .map((c) => `${c.procedureName} (${c.side})`)
+      .map((c) => `${c.procedureName} (${sideText(c.side)})`)
       .join(", ");
     lines.push(`Consented Procedures: ${procs}`);
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { sideText } from "@/lib/side";
 import {
   AlignmentType,
   BorderStyle,
@@ -245,7 +246,7 @@ function buildPatientTable(patient: PatientInfo): Table {
       }),
       new TableRow({
         children: [
-          makeCell("Side", patient.side),
+          makeCell("Side", sideText(patient.side)),
           makeCell("Date", patient.date),
           makeCell("Phone", patient.phone),
         ],
@@ -461,7 +462,7 @@ export async function generateCaseDocxBlob(
           spacing: { after: 40 },
           children: [
             new TextRun({
-              text: `${idx + 1}. ${d.text} (${d.side})${d.notes ? ` — ${d.notes}` : ""}`,
+              text: `${idx + 1}. ${d.text} (${sideText(d.side)})${d.notes ? ` — ${d.notes}` : ""}`,
               size: 18,
             }),
           ],
@@ -489,7 +490,7 @@ export async function generateCaseDocxBlob(
           spacing: { after: 40 },
           children: [
             new TextRun({
-              text: `${idx + 1}. ${d.text} (${d.side})${d.notes ? ` — ${d.notes}` : ""}`,
+              text: `${idx + 1}. ${d.text} (${sideText(d.side)})${d.notes ? ` — ${d.notes}` : ""}`,
               size: 18,
             }),
           ],
@@ -566,7 +567,7 @@ export async function generateCaseDocxBlob(
         spacing: { after: 120 },
         children: [
           new TextRun({
-            text: `${proc.departmentHeader} · Side: ${entry.side}`,
+            text: `${proc.departmentHeader} · Side: ${entry.side || "______ (Left / Right / Bilateral)"}`,
             size: 18,
             color: "4B5563",
           }),

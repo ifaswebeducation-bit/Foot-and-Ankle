@@ -1,5 +1,6 @@
 "use client";
 
+import { sideText } from "@/lib/side";
 import { useAppStore } from "@/lib/store";
 import { getConsentContent } from "@/lib/consentData";
 import { interpolateConsentText } from "@/lib/consentParser";
@@ -72,7 +73,7 @@ function SinglePrintableConsent({
           <strong>{uiLabels.crNumber}:</strong> {patient.crNumber || "—"}
         </div>
         <div>
-          <strong>{uiLabels.side}:</strong> {entry.side}
+          <strong>{uiLabels.side}:</strong> {entry.side || "______ (Left / Right / Bilateral)"}
         </div>
         <div className="col-span-2">
           <strong>{uiLabels.diagnosis}:</strong>{" "}
@@ -82,7 +83,7 @@ function SinglePrintableConsent({
             <ol className="ml-4 list-decimal">
               {diagList.map((d) => (
                 <li key={d.id}>
-                  {d.text || "—"} ({d.side})
+                  {d.text || "—"} ({sideText(d.side)})
                   {d.notes ? ` — ${d.notes}` : ""}
                 </li>
               ))}

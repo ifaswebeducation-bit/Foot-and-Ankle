@@ -1,5 +1,6 @@
 "use client";
 
+import { showsBothSides } from "@/lib/side";
 import { useState } from "react";
 import { useAppStore } from "@/lib/store";
 import {
@@ -37,7 +38,7 @@ export default function PathologyAddOns() {
 
   const { patient, modules } = activeCase;
   const { diabeticFoot, trauma, scores } = modules;
-  const isBilateral = patient.side === "Bilateral";
+  const isBilateral = showsBothSides(patient.side);
   const singleSideKey: "left" | "right" =
     patient.side === "Left" ? "left" : "right";
 

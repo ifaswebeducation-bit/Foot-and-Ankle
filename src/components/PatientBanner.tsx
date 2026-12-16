@@ -1,5 +1,6 @@
 "use client";
 
+import { sideText } from "@/lib/side";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Pencil, UserPlus, User } from "lucide-react";
 import { useAppStore } from "@/lib/store";
@@ -67,7 +68,7 @@ export default function PatientBanner() {
       ? activeCase.diagnosis.finalList
       : activeCase.diagnosis.provisionalList;
   const dxSummary = list
-    .map((d) => (d.text ? `${d.text} (${d.side})` : ""))
+    .map((d) => (d.text ? `${d.text} (${sideText(d.side)})` : ""))
     .filter(Boolean)
     .join("; ");
 
@@ -228,6 +229,7 @@ export default function PatientBanner() {
               onChange={(e) => setPatient({ side: e.target.value as Side })}
               className={`${inputCls} text-base font-semibold text-blue-700`}
             >
+              <option value="">Select</option>
               <option value="Left">Left</option>
               <option value="Right">Right</option>
               <option value="Bilateral">Bilateral</option>

@@ -1,5 +1,6 @@
 "use client";
 
+import { sideText } from "@/lib/side";
 import { useState, useMemo } from "react";
 import { useAppStore } from "@/lib/store";
 import { getAllConsents, getConsentContent } from "@/lib/consentData";
@@ -198,7 +199,7 @@ export default function ConsentModule() {
                       onClick={() => setActiveConsentId(c.id)}
                       className="text-left"
                     >
-                      {idx + 1}. {label} ({c.side})
+                      {idx + 1}. {label} ({sideText(c.side)})
                     </button>
                     {consents.length > 1 && (
                       <button
@@ -261,6 +262,7 @@ export default function ConsentModule() {
                     }
                     className="rounded border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-800"
                   >
+                    <option value="">Side: select</option>
                     <option value="Left">Side: Left</option>
                     <option value="Right">Side: Right</option>
                     <option value="Bilateral">Side: Bilateral</option>
@@ -352,7 +354,7 @@ export default function ConsentModule() {
                       {uiLabels.side}
                     </span>
                     <span className="font-bold text-blue-700">
-                      {activeConsent.side}
+                      {sideText(activeConsent.side)}
                     </span>
                   </div>
                   <div className="col-span-2">
@@ -365,7 +367,7 @@ export default function ConsentModule() {
                       <ol className="list-inside list-decimal font-semibold text-gray-900">
                         {diagList.map((d) => (
                           <li key={d.id}>
-                            {d.text || "—"} ({d.side})
+                            {d.text || "—"} ({sideText(d.side)})
                             {d.notes ? ` — ${d.notes}` : ""}
                           </li>
                         ))}

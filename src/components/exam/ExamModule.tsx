@@ -1,5 +1,6 @@
 "use client";
 
+import { showsBothSides, sideText } from "@/lib/side";
 import { useState, useMemo } from "react";
 import { useAppStore } from "@/lib/store";
 import {
@@ -70,7 +71,7 @@ export default function ExamModule() {
     setActiveTab,
   } = useAppStore();
   const { patient, exam, diagnosis } = activeCase;
-  const isBilateral = patient.side === "Bilateral";
+  const isBilateral = showsBothSides(patient.side);
   const singleSideKey: "left" | "right" =
     patient.side === "Left" ? "left" : "right";
 
@@ -211,7 +212,7 @@ export default function ExamModule() {
           {/* Mobile 1-Tap Bar */}
           <div className="flex items-center justify-between gap-2 rounded-xl border bg-white p-3 lg:hidden">
             <span className="text-xs font-semibold text-gray-700">
-              Quick Fill ({patient.side})
+              Quick Fill ({sideText(patient.side)})
             </span>
             <div className="flex gap-2">
               <button
@@ -1783,6 +1784,7 @@ export default function ExamModule() {
                           }
                           className="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
                         >
+                          <option value="">Side?</option>
                           <option value="Left">Left</option>
                           <option value="Right">Right</option>
                           <option value="Bilateral">Bilateral</option>
@@ -1873,6 +1875,7 @@ export default function ExamModule() {
                           }
                           className="rounded border border-gray-300 bg-white px-2 py-1 text-xs"
                         >
+                          <option value="">Side?</option>
                           <option value="Left">Left</option>
                           <option value="Right">Right</option>
                           <option value="Bilateral">Bilateral</option>
